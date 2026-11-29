@@ -76,6 +76,9 @@ jobs:
           print("CafeExterior.png redesigned, size", im.size, "sha256", hashlib.sha256(open(p, "rb").read()).hexdigest())
           PY
 
+      - name: Build cafe interior (walls and flooring)
+        run: python tools/build_cafe_interior.py dist/BentleyPlayz_MoreDrinks/Content
+
       - name: Assemble installable SMAPI mod and Content Patcher pack
         run: |
           mkdir -p release/BentleyPlayz_MoreDrinks release/BentleyPlayz_MoreDrinks_Content
@@ -90,6 +93,7 @@ jobs:
             release/BentleyPlayz_MoreDrinks_Content/assets/Drinks.png \
             release/BentleyPlayz_MoreDrinks_Content/assets/Kiosk.png \
             release/BentleyPlayz_MoreDrinks_Content/assets/CafeExterior.png \
+            release/BentleyPlayz_MoreDrinks_Content/assets/cafe-interior.tmx \
             release/BentleyPlayz_MoreDrinks_Content/assets/kiosk-overlay.tmx \
             release/BentleyPlayz_MoreDrinks_Content/Saloon_Collision_Grid.md; do
             if [ -f "$f" ]; then
