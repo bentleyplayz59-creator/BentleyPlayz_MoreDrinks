@@ -24,8 +24,8 @@ MAP_NAME = "BentleyPlayz_MoreDrinks_CafeInterior"
 # Left end 918 (cap) + 950 (front); top 919 (Front); front panel 951 (Buildings);
 # right end 894 (cap) + 951 (front). All tiles come from townInterior (first tileset).
 # Do NOT repoint the second tileset: Shed2's border cells use its ids and must stay blank.
-# Gideon stands at (9, 4).
-LEFT, RIGHT = 7, 11
+# Counter spans the full checkered bay (x4..14); Gideon stands at (9, 4), its centre.
+LEFT, RIGHT = 4, 14
 CAP_L, FRONT_L, TOP, PANEL, CAP_R, FRONT_R = 918, 950, 919, 951, 894, 951
 
 def counter_tiles():
