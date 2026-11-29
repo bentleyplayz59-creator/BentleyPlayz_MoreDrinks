@@ -104,8 +104,8 @@ internal sealed partial class ModEntry
         // from which this menu was opened. Save that exact location and tile so placement
         // launched from the Options page can't strand the player in Robin's map/void.
         string returnLocation = Game1.currentLocation.NameOrUniqueName;
-        int returnTileX = Game1.player.getTileX();
-        int returnTileY = Game1.player.getTileY();
+        int returnTileX = (int)(Game1.player.Position.X / 64f);
+        int returnTileY = (int)(Game1.player.Position.Y / 64f);
 
         var menu = new CarpenterMenu(Game1.builder_robin, Game1.getFarm());
         var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
