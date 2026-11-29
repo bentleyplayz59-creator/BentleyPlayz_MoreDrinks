@@ -1,13 +1,38 @@
 #!/usr/bin/env python3
 from pathlib import Path
 from itertools import combinations
-import json, zipfile, xml.etree.ElementTree as ET
+import json, shutil, zipfile, xml.etree.ElementTree as ET
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "dist" / "BentleyPlayz_MoreDrinks" / "Content"
 ASSETS = OUT / "assets"
 ASSETS.mkdir(parents=True, exist_ok=True)
+
+# Give the Cafe a private copy of the vanilla Big Shed interior map.
+# Its tilesheets are copied unchanged from the user's exported vanilla assets.
+CAFE_MAP_SOURCE = ROOT / "reference-assets" / "Maps_Shed2.tmx"
+CAFE_TOWN_INTERIOR_SOURCE = ROOT / "reference-assets" / "Maps_townInterior.png"
+CAFE_WALLS_SOURCE = ROOT / "reference-assets" / ".._.._.._.._.._.._.._.._Maps_walls_and_floors.png"
+for source in (CAFE_MAP_SOURCE, CAFE_TOWN_INTERIOR_SOURCE, CAFE_WALLS_SOURCE):
+    assert source.is_file(), f"Required vanilla Cafe reference asset is missing: {source}"
+shutil.copy2(CAFE_TOWN_INTERIOR_SOURCE, ASSETS / "townInterior.png")
+shutil.copy2(CAFE_WALLS_SOURCE, ASSETS / "walls_and_floors.png")
+assert Image.open(ASSETS / "townInterior.png").size == (512, 1088)
+assert Image.open(ASSETS / "walls_and_floors.png").size == (256, 512)
+cafe_map_tree = ET.parse(CAFE_MAP_SOURCE)
+cafe_map_root = cafe_map_tree.getroot()
+cafe_map_images = cafe_map_root.findall(".//image")
+assert len(cafe_map_images) == 3, "Unexpected Shed2 tilesheet image count"
+for image in cafe_map_images:
+    source = image.get("source", "")
+    if "townInterior" in source:
+        image.set("source", "townInterior.png")
+    elif "walls_and_floors" in source:
+        image.set("source", "walls_and_floors.png")
+    else:
+        raise AssertionError(f"Unexpected Cafe map tilesheet reference: {source}")
+cafe_map_tree.write(ASSETS / "Cafe.tmx", encoding="utf-8", xml_declaration=True)
 
 COFFEES = [
 "Amber Roast","Maple Latte","Vanilla Cloud","Caramel Swirl","Mocha Velvet","Hazelnut Hearth","Cinnamon Cappuccino","Toffee Macchiato","Cocoa Bean Brew","Brown Sugar Latte",
@@ -154,6 +179,7 @@ content = {
  "Format":"2.9.0",
  "Changes":[
   {"LogName":"Load 100 unique drink sprites","Action":"Load","Target":"Mods/{{ModId}}/Drinks","FromFile":"assets/Drinks.png"},
+  {"LogName":"Load the private Cafe interior map","Action":"Load","Target":"Maps/BentleyPlayz_MoreDrinks_Cafe","FromFile":"assets/Cafe.tmx"},
   {"LogName":"Keep the Saloon entrance accessible at all times without changing NPC schedules","Action":"EditMap","Target":"Maps/Town, Maps/Town_spring, Maps/Town_summer, Maps/Town_fall, Maps/Town_winter","MapTiles":[{"Position":{"X":45,"Y":70},"Layer":"Buildings","SetProperties":{"Action":"Warp 14 24 Saloon"}}]},
   {"LogName":"Add 50 coffees and 50 teas","Action":"EditData","Target":"Data/Objects","Entries":objects},
   {"LogName":"Add 100 unique custom drink buffs","Action":"EditData","Target":"Data/Buffs","Entries":buffs},
@@ -248,30 +274,61 @@ assert any(
     for change in _salon_changes
 ), "The always-accessible Saloon entrance patch is missing from compatibility mode"
 
-# Register a Robin-built, free Big Shed cafe. This uses the vanilla Big Shed
-# exterior and its larger Shed2 interior without modifying vanilla building costs.
+# Register a free, instant Cafe using the vanilla Big Shed exterior and a private Shed2 interior.
+# This leaves vanilla Shed and Big Shed construction costs, materials, and timings untouched.
+cafe_indoor_items = [
+    {"Id": "Cafe_Counter_Left", "ItemId": "(F)1134", "Tile": {"X": 8, "Y": 5}, "ClearTile": True},
+    {"Id": "Cafe_Counter_Right", "ItemId": "(F)1134", "Tile": {"X": 9, "Y": 5}, "ClearTile": True},
+    {"Id": "Cafe_Table_Northwest", "ItemId": "(F)1120", "Tile": {"X": 3, "Y": 8}, "ClearTile": True},
+    {"Id": "Cafe_Chair_NW_Left", "ItemId": "(F)12", "Tile": {"X": 2, "Y": 8}, "ClearTile": True},
+    {"Id": "Cafe_Chair_NW_Right", "ItemId": "(F)12", "Tile": {"X": 4, "Y": 8}, "ClearTile": True},
+    {"Id": "Cafe_Table_Northeast", "ItemId": "(F)1122", "Tile": {"X": 14, "Y": 8}, "ClearTile": True},
+    {"Id": "Cafe_Chair_NE_Left", "ItemId": "(F)15", "Tile": {"X": 13, "Y": 8}, "ClearTile": True},
+    {"Id": "Cafe_Chair_NE_Right", "ItemId": "(F)15", "Tile": {"X": 15, "Y": 8}, "ClearTile": True},
+    {"Id": "Cafe_Table_Southwest", "ItemId": "(F)1124", "Tile": {"X": 3, "Y": 12}, "ClearTile": True},
+    {"Id": "Cafe_Chair_SW_Left", "ItemId": "(F)12", "Tile": {"X": 2, "Y": 12}, "ClearTile": True},
+    {"Id": "Cafe_Chair_SW_Right", "ItemId": "(F)12", "Tile": {"X": 4, "Y": 12}, "ClearTile": True},
+    {"Id": "Cafe_Table_Southeast", "ItemId": "(F)1126", "Tile": {"X": 14, "Y": 12}, "ClearTile": True},
+    {"Id": "Cafe_Chair_SE_Left", "ItemId": "(F)15", "Tile": {"X": 13, "Y": 12}, "ClearTile": True},
+    {"Id": "Cafe_Chair_SE_Right", "ItemId": "(F)15", "Tile": {"X": 15, "Y": 12}, "ClearTile": True},
+    {"Id": "Cafe_Plant_Entrance_Left", "ItemId": "(F)1362", "Tile": {"X": 2, "Y": 5}, "ClearTile": True},
+    {"Id": "Cafe_Plant_Entrance_Right", "ItemId": "(F)1362", "Tile": {"X": 16, "Y": 5}, "ClearTile": True},
+    {"Id": "Cafe_Plant_South_Left", "ItemId": "(F)1376", "Tile": {"X": 2, "Y": 14}, "ClearTile": True},
+    {"Id": "Cafe_Plant_South_Right", "ItemId": "(F)1376", "Tile": {"X": 16, "Y": 14}, "ClearTile": True},
+    {"Id": "Cafe_Bookcase_Left", "ItemId": "(F)1283", "Tile": {"X": 1, "Y": 9}, "ClearTile": True},
+    {"Id": "Cafe_Bookcase_Right", "ItemId": "(F)1283", "Tile": {"X": 17, "Y": 9}, "ClearTile": True},
+    {"Id": "Cafe_Lamp_Left", "ItemId": "(F)1443", "Tile": {"X": 6, "Y": 6}, "ClearTile": True},
+    {"Id": "Cafe_Lamp_Right", "ItemId": "(F)1443", "Tile": {"X": 12, "Y": 6}, "ClearTile": True}
+]
+cafe_building = {
+    "Name": "More Drinks Coffee and Tea Cafe",
+    "Description": "A cozy coffee and tea shop run by Gideon.",
+    "Texture": "Buildings/Big Shed",
+    "Builder": "Robin",
+    "BuildCost": 0,
+    "BuildMaterials": [],
+    "BuildDays": 0,
+    "Size": {"X": 7, "Y": 3},
+    "HumanDoor": {"X": 3, "Y": 2},
+    "IndoorMap": "BentleyPlayz_MoreDrinks_Cafe",
+    "IndoorMapType": "StardewValley.Shed",
+    "IndoorItems": cafe_indoor_items
+}
 content["Changes"].append({
-    "LogName": "Register the More Drinks Coffee and Tea Cafe",
+    "LogName": "Register the free, instant Big Shed Cafe",
     "Action": "EditData",
     "Target": "Data/Buildings",
-    "Entries": {
-        "BentleyPlayz_MoreDrinks_Cafe": {
-            "Name": "More Drinks Coffee and Tea Cafe",
-            "Description": "A cozy coffee and tea shop run by Gideon.",
-            "Texture": "Buildings/Big Shed",
-            "Builder": "Robin",
-            "BuildCost": 0,
-            "BuildMaterials": [],
-            "BuildDays": 0,
-            "Size": {"X": 7, "Y": 3},
-            "HumanDoor": {"X": 3, "Y": 2},
-            "IndoorMap": "Shed2",
-            "IndoorMapType": "StardewValley.Shed"
-        }
-    }
+    "Entries": {"BentleyPlayz_MoreDrinks_Cafe": cafe_building}
 })
-assert content["Changes"][-1]["Entries"]["BentleyPlayz_MoreDrinks_Cafe"]["Texture"] == "Buildings/Big Shed"
-assert content["Changes"][-1]["Entries"]["BentleyPlayz_MoreDrinks_Cafe"]["IndoorMap"] == "Shed2"
+content["Changes"].append({
+    "LogName": "Add Gideon's drink counter inside the Cafe",
+    "Action": "EditMap",
+    "Target": "Maps/BentleyPlayz_MoreDrinks_Cafe",
+    "MapTiles": [
+        {"Position": {"X": 9, "Y": 6}, "Layer": "Buildings",
+         "SetProperties": {"Action": "OpenShop BentleyPlayz_MoreDrinks"}}
+    ]
+})
 
 # Build-time guard: event scripts address NPCs by their INTERNAL id (the Data/Characters
 # key), never by display name. Fail the build if the Gus intro refers to Gideon by any
@@ -287,7 +344,7 @@ assert "speak Gideon " not in _intro and "faceDirection Gideon " not in _intro, 
 
 manifest = {
  "Name":"BentleyPlayz More Drinks - Content",
- "Author":"BentleyPlayz","Version":"1.0.1",
+ "Author":"BentleyPlayz","Version":"1.0.2",
  "Description":"Content Patcher content for 50 coffees, 50 teas, the cafe building, and optional Saloon integration.",
  "UniqueID":"BentleyPlayz.MoreDrinks.Content",
  "Dependencies":[{"UniqueID":"BentleyPlayz.MoreDrinks","IsRequired":True}],
@@ -303,7 +360,24 @@ manifest = {
  encoding="utf-8")
 assert len(objects)==len(buffs)==len(stock)==len(catalog)==100
 assert len(seen_effects)==100
-assert len(list(ASSETS.glob("*.png")))==4
+assert len(list(ASSETS.glob("*.png")))==6
+cafe_map = ET.parse(ASSETS / "Cafe.tmx").getroot()
+assert cafe_map.attrib.get("width") == "19" and cafe_map.attrib.get("height") == "17"
+assert all((ASSETS / image.get("source", "")).is_file() for image in cafe_map.findall(".//image"))
+furniture_data = json.loads((ROOT / "reference-assets" / "Data_Furniture.json").read_text(encoding="utf-8"))
+assert len(cafe_indoor_items) == 22
+assert len({item["Id"] for item in cafe_indoor_items}) == len(cafe_indoor_items)
+for item in cafe_indoor_items:
+    assert item["ItemId"].startswith("(F)") and item["ItemId"][3:] in furniture_data, f"Unknown vanilla Cafe furniture: {item}"
+    assert 0 <= item["Tile"]["X"] < 19 and 0 <= item["Tile"]["Y"] < 17, f"Cafe furniture outside map: {item}"
+assert cafe_building["Texture"] == "Buildings/Big Shed"
+assert cafe_building["IndoorMap"] == "BentleyPlayz_MoreDrinks_Cafe"
+assert cafe_building["IndoorMapType"] == "StardewValley.Shed"
+assert cafe_building["Size"] == {"X": 7, "Y": 3}
+assert cafe_building["HumanDoor"] == {"X": 3, "Y": 2}
+assert cafe_building["BuildCost"] == 0 and cafe_building["BuildDays"] == 0
+cafe_shop_patch = next(c for c in content["Changes"] if c.get("Target") == "Maps/BentleyPlayz_MoreDrinks_Cafe" and c.get("Action") == "EditMap")
+assert any(t.get("Position") == {"X": 9, "Y": 6} and t.get("Layer") == "Buildings" and t.get("SetProperties", {}).get("Action") == "OpenShop BentleyPlayz_MoreDrinks" for t in cafe_shop_patch["MapTiles"])
 (OUT/"Saloon_Collision_Grid.md").write_text("""# Saloon station collision grid
 
 Map: `Maps/Saloon`

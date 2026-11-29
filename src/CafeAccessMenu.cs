@@ -97,9 +97,9 @@ internal sealed partial class ModEntry
         }
 
         gideon.DefaultMap = indoors.NameOrUniqueName;
-        gideon.DefaultPosition = new Vector2(3 * 64, 2 * 64);
+        gideon.DefaultPosition = new Vector2(9 * 64, 4 * 64);
         if (!indoors.characters.Contains(gideon))
-            Game1.warpCharacter(gideon, indoors.NameOrUniqueName, new Vector2(3, 2));
+            Game1.warpCharacter(gideon, indoors.NameOrUniqueName, new Vector2(9, 4));
     }
 
     internal void OpenCafeBuilding(CafeAccessMenu parent)
@@ -158,7 +158,7 @@ internal sealed class CafeAccessMenu : IClickableMenu
     private const int HorizontalPadding = 48;
     private const int ButtonHeight = 58;
     private const string Description = "ON restores the vanilla Saloon and moves Gideon into your built Cafe. OFF keeps the existing Saloon integration.";
-    private const string Footer = "The Cafe uses the vanilla Big Shed exterior and larger Shed2 interior, customized as a coffee and tea shop. Building cost: free; Robin's vanilla building prices are unchanged.";
+    private const string Footer = "The Cafe uses the vanilla Big Shed exterior and a furnished private interior with its own drink counter. Building cost: free and construction is instant; vanilla building prices are unchanged.";
 
     private readonly ModEntry mod;
     private readonly ClickableComponent toggleButton;
