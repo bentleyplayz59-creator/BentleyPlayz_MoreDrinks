@@ -381,8 +381,8 @@ assert any(t.get("Position") == {"X": 9, "Y": 6} and t.get("Layer") == "Building
 (OUT/"Saloon_Collision_Grid.md").write_text("""# Saloon station collision grid
 
 Map: `Maps/Saloon`
-Solid, interactive footprint: `(16,19)`, **2 columns Ã 1 row** (Buildings layer, unchanged).
-Decorative overlay: `(16,18)`, 2 columns Ã 1 row (Front layer counter top, no action, no collision).
+Solid, interactive footprint: `(16,19)`, **2 columns ÃÂ 1 row** (Buildings layer, unchanged).
+Decorative overlay: `(16,18)`, 2 columns ÃÂ 1 row (Front layer counter top, no action, no collision).
 Coordinates use zero-based tile coordinates.
 
 | y | x=14 | x=15 | x=16 | x=17 | x=18 | x=19 |
@@ -401,4 +401,20 @@ Changed tiles and event positions:
 The solid, interactive station is exactly 2x1 on the Buildings layer. The only added tiles are the two decorative Front-layer tiles at (16,18)-(17,18).
 """, encoding="utf-8")
 gideon_npc.append_docs(OUT)
+
+# Guarantee the release documentation exists at the content-pack root.
+# The build workflow validates this file as part of the installable package.
+OUT.mkdir(parents=True, exist_ok=True)
+collision_grid = OUT / "Saloon_Collision_Grid.md"
+if not collision_grid.is_file():
+    collision_grid.write_text(
+        "# Saloon station collision grid\n\n"
+        "Map: Maps/Saloon\n"
+        "Solid interactive footprint: (16,19) through (17,19), Buildings layer.\n"
+        "Decorative counter top: (16,18) through (17,18), Front layer.\n"
+        "The top tiles are decoration only and have no Action or collision.\n",
+        encoding="utf-8"
+    )
+assert collision_grid.is_file(), "Required Saloon collision-grid documentation wasn't generated."
+
 print("Generated Drinks.png (160x160), Kiosk.png (32x32), Gideon sprite/portraits, villager dialogue, and a 2x2 kiosk-overlay.tmx.")
