@@ -7,7 +7,6 @@ using StardewValley.Menus;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
 using StardewValley;
-using HarmonyLib;
 
 namespace BentleyPlayz.MoreDrinks;
 
@@ -19,6 +18,12 @@ internal sealed partial class ModEntry : Mod
     private string diagnosticPath = "";
     private string lastSmapiLog = "";
     private bool warnedAboutSmapiLog;
+    private CarpenterMenu? pendingCafeCarpenterMenu;
+    private CafeAccessMenu? pendingCafeParent;
+    private string pendingCafeReturnLocation = "";
+    private int pendingCafeReturnX;
+    private int pendingCafeReturnY;
+    private int pendingCafeBuildingCount;
 
     public override void Entry(IModHelper helper)
     {
@@ -26,10 +31,6 @@ internal sealed partial class ModEntry : Mod
 
         AppDomain.CurrentDomain.UnhandledException += this.OnUnhandledException;
         TaskScheduler.UnobservedTaskException += this.OnUnobservedTaskException;
-
-        var harmony = new Harmony(this.ModManifest.UniqueID);
-        CarpenterMenuReturnPatch.Initialize(this.Monitor);
-        CarpenterMenuReturnPatch.Apply(harmony);
 
         helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
         helper.Events.GameLoop.SaveLoaded += this.OnSaveLoaded;
@@ -77,6 +78,10 @@ internal sealed partial class ModEntry : Mod
 
     private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
     {
+        // Detect the exact tick the Cafe is added to the farm and close the custom
+        // CarpenterMenu before vanilla can start its delayed Robin/ScienceHouse return.
+        this.CheckCafePlacementCompletion();
+
         // The Options page is created dynamically by the game, so inject our entry while it is open.
         this.InjectCafeOptionsButton();
 
@@ -104,6 +109,53 @@ internal sealed partial class ModEntry : Mod
                 this.WriteDiagnostic("SMAPI", newText.TrimEnd());
             this.warnedAboutSmapiLog = false;
         });
+    }
+
+    internal void BeginCafePlacement(CarpenterMenu menu, CafeAccessMenu parent, string returnLocation, int returnX, int returnY)
+    {
+        this.pendingCafeCarpenterMenu = menu;
+        this.pendingCafeParent = parent;
+        this.pendingCafeReturnLocation = returnLocation;
+        this.pendingCafeReturnX = returnX;
+        this.pendingCafeReturnY = returnY;
+        this.pendingCafeBuildingCount = Game1.getFarm().buildings.Count(p => p.buildingType.Value == CafeBuildingId);
+        menu.exitFunction = this.RestoreAfterCafeCarpenterMenu;
+    }
+
+    private void CheckCafePlacementCompletion()
+    {
+        if (this.pendingCafeCarpenterMenu is null || !Context.IsWorldReady)
+            return;
+
+        int currentCount = Game1.getFarm().buildings.Count(p => p.buildingType.Value == CafeBuildingId);
+        if (currentCount <= this.pendingCafeBuildingCount)
+            return;
+
+        // The new building is already on the farm. Exit the custom CarpenterMenu now,
+        // before its delayed vanilla return-to-Robin LocationRequest can run.
+        CarpenterMenu? menu = this.pendingCafeCarpenterMenu;
+        if (Game1.activeClickableMenu is CarpenterMenu active && ReferenceEquals(active, menu))
+            active.exitThisMenu();
+        else
+            menu.exitThisMenu();
+
+        this.RestoreAfterCafeCarpenterMenu();
+    }
+
+    private void RestoreAfterCafeCarpenterMenu()
+    {
+        string location = this.pendingCafeReturnLocation;
+        int tileX = this.pendingCafeReturnX;
+        int tileY = this.pendingCafeReturnY;
+        CafeAccessMenu? parent = this.pendingCafeParent;
+
+        this.pendingCafeCarpenterMenu = null;
+        this.pendingCafeParent = null;
+        this.pendingCafeReturnLocation = "";
+
+        if (!string.IsNullOrEmpty(location))
+            Game1.warpFarmer(location, tileX, tileY, false);
+        Game1.activeClickableMenu = parent;
     }
 
     private void OnUnhandledException(object sender, UnhandledExceptionEventArgs e)
