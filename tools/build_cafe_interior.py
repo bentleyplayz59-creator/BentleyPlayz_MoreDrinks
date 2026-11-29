@@ -36,8 +36,17 @@ GIDEON_TILE = (9, 6)
 # 3x4-tile strip appended below the 272x256 cafe canvas: sheet rows 16..19, columns 0..2.
 SHEET_W, ART_H, SHEET_H = 272, 256, 320
 STRIP_ROW0 = ART_H // 16          # first sheet row of the furniture strip (16)
-SET_ORIGINS = (4, 12)             # left tile column of each 3-wide set: mirrored about the x=9 aisle
+SET_ORIGINS = (3, 13)             # left tile column of each 3-wide set: mirrored about the x=9 aisle (sets span x3..5 and x13..15)
 SET_Y = 10                        # top tile row of each 4-tall set (rows 10..13); rows 8-9 and 14-15 stay open
+
+# Sittable stools: Data/ChairTiles is keyed by "<tilesheet file name>/<tile x>/<tile y>" on the sheet.
+# Each set's top stool is strip tile (1, 0) and its bottom stool body is strip tile (1, 3); both are
+# on the Buildings layer. Stool logic seats the player facing the way they approached.
+SHEET_KEY = SHEET[:-len(".png")]     # "cafe_interior_tiles"
+CHAIR_TILES = {
+    f"{SHEET_KEY}/1/{STRIP_ROW0}": "1/1/down/stool/-1/-1/false",        # top stool, faces the table
+    f"{SHEET_KEY}/1/{STRIP_ROW0 + 3}": "1/1/up/stool/-1/-1/false",      # bottom stool, faces the table
+}
 
 # Shop the counter opens: the same unlimited-stock More Drinks shop as the Saloon kiosk (same action
 # string, same Data/Shops id). Gus's vanilla "Saloon" shop is never touched. Customers stand at y8
@@ -233,6 +242,14 @@ def apply(content_dir):
         "Action": "EditMap", "Target": "Maps/" + MAP_NAME,
         "MapTiles": [{"Position": {"X": x, "Y": ACTION_ROW}, "Layer": "Buildings",
                       "SetProperties": {"Action": SHOP_ACTION}} for x in range(LEFT, RIGHT + 1)]})
+    # Make the four red stools sittable. The keys must point at the exact sheet tiles that the map
+    # places for each stool (strip tile (1, 0) and (1, 3)), or the stools silently stay decorative.
+    stool_sheet_tiles = {f"{SHEET_KEY}/{(strip_gid(1, r) - ART_FIRST) % 17}/{(strip_gid(1, r) - ART_FIRST) // 17}"
+                         for r in (0, 3)}
+    assert set(CHAIR_TILES) == stool_sheet_tiles, f"chair tile keys {set(CHAIR_TILES)} != stool tiles {stool_sheet_tiles}"
+    content["Changes"].append({
+        "LogName": "Make the cafe's vanilla Saloon red stools sittable",
+        "Action": "EditData", "Target": "Data/ChairTiles", "Entries": dict(CHAIR_TILES)})
     # Post-conditions: shop is unconditional, Saloon patches stay gated, nothing else was removed.
     shops = [c for c in content["Changes"] if c.get("Target") == "Data/Shops"]
     assert len(shops) == 1 and "When" not in shops[0] and "Update" not in shops[0]
