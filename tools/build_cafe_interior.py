@@ -22,9 +22,11 @@ MAP_NAME = "BentleyPlayz_MoreDrinks_CafeInterior"
 
 # Service counter: Gus's bar, using the exact vanilla tiles and layering in Maps/Saloon.
 # Left end 918 (cap) + 950 (front); top 919 (Front); front panel 951 (Buildings);
-# right end 894 (cap) + 3224 (front, from townInterior_2). Gideon stands at (9, 4).
+# right end 894 (cap) + 951 (front). All tiles come from townInterior (first tileset).
+# Do NOT repoint the second tileset: Shed2's border cells use its ids and must stay blank.
+# Gideon stands at (9, 4).
 LEFT, RIGHT = 7, 11
-CAP_L, FRONT_L, TOP, PANEL, CAP_R, FRONT_R = 918, 950, 919, 951, 894, 3224
+CAP_L, FRONT_L, TOP, PANEL, CAP_R, FRONT_R = 918, 950, 919, 951, 894, 951
 
 def counter_tiles():
     """{(layer, x, y): gid} for every tile the counter adds."""
@@ -59,11 +61,6 @@ def build(out):
         cell = all_layers[name][y * W + x]
         assert int(cell.get("gid", 0)) == 0, f"counter would overwrite {name} {x},{y}"
         cell.set("gid", str(gid))
-    # Gus's right-end front tile (3224) lives in townInterior_2, as in the vanilla Saloon.
-    town2 = [t for t in root.findall("tileset") if t.get("firstgid") == "2177"][0]
-    town2.set("tilecount", "1312")
-    town2.find("image").attrib.update(width="512", height="656")
-    town2.find("image").set("source", "Maps_townInterior_2")
     # Drop wallpaper/flooring IDs so the game can't repaint over the cafe design.
     props = root.find("properties")
     for p in list(props):
@@ -86,7 +83,7 @@ def build(out):
 def validate(path):
     new, old = ET.parse(path).getroot(), ET.parse(SOURCE).getroot()
     assert [i.get("source") for i in new.iter("image")] == [
-        "townInterior.png", "townInterior_2.png", SHEET]
+        "townInterior.png", "townInterior.png", SHEET]
     with Image.open(Path(path).parent / SHEET) as art:
         assert art.size == (272, 256) and art.convert("RGBA").getextrema()[3] == (255, 255)
     counter = counter_tiles()
