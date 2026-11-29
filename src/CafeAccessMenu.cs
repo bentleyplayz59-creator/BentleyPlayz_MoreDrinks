@@ -28,7 +28,7 @@ internal sealed partial class ModEntry
         var api = this.Helper.ModRegistry.GetApi<IContentPatcherApi>("Pathoschild.ContentPatcher");
         if (api is null)
         {
-            this.Monitor.Log("Content Patcher API unavailable; CafÃ© compatibility token was not registered.", LogLevel.Error);
+            this.Monitor.Log("Content Patcher API unavailable; Cafe compatibility token was not registered.", LogLevel.Error);
             return;
         }
         api.RegisterToken(this.ModManifest, "CafeMode", () => new[] { this.cafeCompatibilityMode ? "true" : "false" });
@@ -38,7 +38,7 @@ internal sealed partial class ModEntry
     private void LoadCafeMode()
     {
         this.cafeCompatibilityMode = string.Equals(this.Helper.Data.ReadSaveData<string>(CafeModeKey), "true", StringComparison.OrdinalIgnoreCase);
-        this.Monitor.Log($"CafÃ© compatibility mode: {(this.cafeCompatibilityMode ? "ON" : "OFF")}.", LogLevel.Info);
+        this.Monitor.Log($"Cafe compatibility mode: {(this.cafeCompatibilityMode ? "ON" : "OFF")}.", LogLevel.Info);
     }
 
     internal void SetCafeMode(bool enabled)
@@ -49,7 +49,7 @@ internal sealed partial class ModEntry
         this.Helper.GameContent.InvalidateCache("Maps/Saloon");
         this.Helper.GameContent.InvalidateCache("Maps/Town");
         this.Helper.GameContent.InvalidateCache("Data/Events/Saloon");
-        this.Monitor.Log($"CafÃ© compatibility mode changed to {(enabled ? "ON" : "OFF")}. Leave and re-enter affected locations for map changes to reload.", LogLevel.Info);
+        this.Monitor.Log($"Cafe compatibility mode changed to {(enabled ? "ON" : "OFF")}. Leave and re-enter affected locations for map changes to reload.", LogLevel.Info);
         this.ApplyGideonLocation();
     }
 
@@ -60,7 +60,7 @@ internal sealed partial class ModEntry
         if (!this.cafeButtonPages.Add(page))
             return;
 
-        page.options.Add(new OptionsButton("CafÃ© Access", () =>
+        page.options.Add(new OptionsButton("Cafe Access", () =>
         {
             Game1.activeClickableMenu = new CafeAccessMenu(this);
         }));
@@ -100,6 +100,13 @@ internal sealed partial class ModEntry
 
     internal void OpenCafeBuilding(CafeAccessMenu parent)
     {
+        // CarpenterMenu's placement flow assumes the player will return to the location
+        // from which this menu was opened. Save that exact location and tile so placement
+        // launched from the Options page can't strand the player in Robin's map/void.
+        string returnLocation = Game1.currentLocation.NameOrUniqueName;
+        int returnTileX = Game1.player.getTileX();
+        int returnTileY = Game1.player.getTileY();
+
         var menu = new CarpenterMenu(Game1.builder_robin, Game1.getFarm());
         var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
         var blueprintsField = menu.GetType().GetField("blueprints", flags);
@@ -107,7 +114,7 @@ internal sealed partial class ModEntry
         var blueprints = blueprintsField?.GetValue(menu) as System.Collections.IList;
         if (blueprints is null || blueprintIndexField is null)
         {
-            this.Monitor.Log("The game's CarpenterMenu blueprint fields weren't found; cannot preselect the Caf� safely.", LogLevel.Error);
+            this.Monitor.Log("The game's CarpenterMenu blueprint fields weren't found; cannot preselect the Café safely.", LogLevel.Error);
             return;
         }
 
@@ -128,14 +135,22 @@ internal sealed partial class ModEntry
 
         if (cafeIndex < 0)
         {
-            this.Monitor.Log("The Caf� blueprint wasn't registered in Robin's CarpenterMenu. Check Content Patcher's Data/Buildings load.", LogLevel.Error);
+            this.Monitor.Log("The Café blueprint wasn't registered in Robin's CarpenterMenu. Check Content Patcher's Data/Buildings load.", LogLevel.Error);
             return;
         }
 
         blueprintIndexField.SetValue(menu, cafeIndex);
         menu.GetType().GetMethod("setNewActiveBlueprint", flags)?.Invoke(menu, null);
-        menu.exitFunction = () => Game1.activeClickableMenu = parent;
-        menu.setUpForBuildingPlacement();
+        menu.exitFunction = () =>
+        {
+            // Return to the original location instead of CarpenterMenu's default Robin-area return.
+            Game1.warpFarmer(returnLocation, returnTileX, returnTileY, false);
+            Game1.activeClickableMenu = parent;
+        };
+
+        // Keep the normal CarpenterMenu visible with the Café blueprint selected.
+        // The player starts placement using Robin's standard Build button, preserving
+        // the game's normal fade/warp/placement lifecycle.
         Game1.activeClickableMenu = menu;
     }
 }
@@ -180,14 +195,14 @@ internal sealed class CafeAccessMenu : IClickableMenu
     public override void draw(SpriteBatch b)
     {
         Game1.drawDialogueBox(this.xPositionOnScreen, this.yPositionOnScreen, this.width, this.height, false, true);
-        b.DrawString(Game1.dialogueFont, "CafÃ© Access", new Vector2(this.xPositionOnScreen + 48, this.yPositionOnScreen + 38), Game1.textColor);
+        b.DrawString(Game1.dialogueFont, "Cafe Access", new Vector2(this.xPositionOnScreen + 48, this.yPositionOnScreen + 38), Game1.textColor);
         b.DrawString(Game1.smallFont, "OFF keeps the existing Saloon integration. ON restores the vanilla Saloon", new Vector2(this.xPositionOnScreen + 52, this.yPositionOnScreen + 88), Game1.textColor);
-        b.DrawString(Game1.smallFont, "and moves Gideon to your built CafÃ©.", new Vector2(this.xPositionOnScreen + 52, this.yPositionOnScreen + 108), Game1.textColor);
+        b.DrawString(Game1.smallFont, "and moves Gideon to your built Cafe.", new Vector2(this.xPositionOnScreen + 52, this.yPositionOnScreen + 108), Game1.textColor);
         IClickableMenu.drawTextureBox(b, this.toggleBounds.X, this.toggleBounds.Y, this.toggleBounds.Width, this.toggleBounds.Height, Color.White);
         b.DrawString(Game1.dialogueFont, "Compatibility mode: " + (this.mod.CafeModeEnabled ? "ON" : "OFF"), new Vector2(this.toggleBounds.X + 18, this.toggleBounds.Y + 12), Game1.textColor);
         IClickableMenu.drawTextureBox(b, this.buildBounds.X, this.buildBounds.Y, this.buildBounds.Width, this.buildBounds.Height, Color.White);
-        b.DrawString(Game1.dialogueFont, "Build CafÃ© (Robin)", new Vector2(this.buildBounds.X + 18, this.buildBounds.Y + 12), Game1.textColor);
-        b.DrawString(Game1.smallFont, "The placeholder CafÃ© uses the vanilla Shed exterior and interior.", new Vector2(this.xPositionOnScreen + 52, this.yPositionOnScreen + 300), Game1.textColor);
+        b.DrawString(Game1.dialogueFont, "Build Cafe (Robin)", new Vector2(this.buildBounds.X + 18, this.buildBounds.Y + 12), Game1.textColor);
+        b.DrawString(Game1.smallFont, "The placeholder Cafe uses the vanilla Shed exterior and interior.", new Vector2(this.xPositionOnScreen + 52, this.yPositionOnScreen + 300), Game1.textColor);
         b.DrawString(Game1.smallFont, "Building cost: free. Robin's vanilla building prices are unchanged.", new Vector2(this.xPositionOnScreen + 52, this.yPositionOnScreen + 322), Game1.textColor);
         this.drawMouse(b);
     }
