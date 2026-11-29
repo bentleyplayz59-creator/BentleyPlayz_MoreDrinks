@@ -209,6 +209,39 @@ content = {
 }
 content["Changes"].extend(gideon_npc.patches())
 
+# The default mode keeps every existing Saloon integration. When CafeMode is true,
+# the compatibility token suppresses all Saloon map, dialogue, and intro-event edits.
+_SALOON_MODE = {"BentleyPlayz.MoreDrinks/CafeMode": "false"}
+for _change in content["Changes"]:
+    _target = _change.get("Target", "")
+    if (_target.startswith("Characters/Dialogue/")
+        or _target == "Data/Events/Saloon"
+        or _target == "Maps/Saloon"
+        or _target.startswith("Maps/Town")):
+        _change["When"] = dict(_SALOON_MODE)
+
+# Register a Robin-built, free placeholder café using the vanilla Shed interior.
+# This is a new building entry; it does not alter vanilla Shed costs or blueprints.
+content["Changes"].append({
+    "LogName": "Register the More Drinks Café building",
+    "Action": "EditData",
+    "Target": "Data/Buildings",
+    "Entries": {
+        "BentleyPlayz_MoreDrinks_Cafe": {
+            "Name": "More Drinks Café",
+            "Description": "A cozy café run by Gideon.",
+            "Texture": "Buildings/Shed",
+            "Builder": "Robin",
+            "BuildCost": 0,
+            "BuildMaterials": {},
+            "BuildDays": 0,
+            "Size": "7,3",
+            "IndoorMap": "Shed",
+            "IndoorMapType": "StardewValley.Shed"
+        }
+    }
+})
+
 # Build-time guard: event scripts address NPCs by their INTERNAL id (the Data/Characters
 # key), never by display name. Fail the build if the Gus intro refers to Gideon by any
 # other name, or if that id is not registered as an NPC.
@@ -224,9 +257,9 @@ assert "speak Gideon " not in _intro and "faceDirection Gideon " not in _intro, 
 manifest = {
  "Name":"BentleyPlayz More Drinks - Content",
  "Author":"BentleyPlayz","Version":"1.0.1",
- "Description":"Content Patcher content for 50 coffees, 50 teas, their shop stock, and the Saloon kiosk map edit.",
+ "Description":"Content Patcher content for 50 coffees, 50 teas, the café building, and optional Saloon integration.",
  "UniqueID":"BentleyPlayz.MoreDrinks.Content",
- "ContentPackFor":{"UniqueID":"Pathoschild.ContentPatcher","MinimumVersion":"2.9.0"}
+ "Dependencies":[{"UniqueID":"BentleyPlayz.MoreDrinks","IsRequired":true}],\n "ContentPackFor":{"UniqueID":"Pathoschild.ContentPatcher","MinimumVersion":"2.9.0"}
 }
 (OUT/"content.json").write_text(json.dumps(content,indent=2,ensure_ascii=False),encoding="utf-8")
 (OUT/"manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
