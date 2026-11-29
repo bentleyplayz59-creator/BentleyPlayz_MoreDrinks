@@ -111,6 +111,17 @@ internal sealed partial class ModEntry : Mod
         });
     }
 
+    private int CountCafeBuildings()
+    {
+        int count = 0;
+        foreach (var building in Game1.getFarm().buildings)
+        {
+            if (building.buildingType.Value == CafeBuildingId)
+                count++;
+        }
+        return count;
+    }
+
     internal void BeginCafePlacement(CarpenterMenu menu, CafeAccessMenu parent, string returnLocation, int returnX, int returnY)
     {
         this.pendingCafeCarpenterMenu = menu;
@@ -118,7 +129,7 @@ internal sealed partial class ModEntry : Mod
         this.pendingCafeReturnLocation = returnLocation;
         this.pendingCafeReturnX = returnX;
         this.pendingCafeReturnY = returnY;
-        this.pendingCafeBuildingCount = Game1.getFarm().buildings.Where(p => p.buildingType.Value == CafeBuildingId).Count();
+        this.pendingCafeBuildingCount = this.CountCafeBuildings();
         menu.exitFunction = this.RestoreAfterCafeCarpenterMenu;
     }
 
