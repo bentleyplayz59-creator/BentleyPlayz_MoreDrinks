@@ -9,6 +9,34 @@ OUT = ROOT / "dist" / "BentleyPlayz_MoreDrinks" / "Content"
 ASSETS = OUT / "assets"
 ASSETS.mkdir(parents=True, exist_ok=True)
 
+# Exterior-only Cafe pass: preserve the vanilla Big Shed sprite and adapt its
+# small front plaque into a Cafe sign. The interior remains untouched for now.
+cafe_exterior_source = ROOT / "reference-assets" / "Buildings_Big Shed.png"
+cafe_exterior = Image.open(cafe_exterior_source).convert("RGBA")
+assert cafe_exterior.size == (96, 96), f"Unexpected vanilla Big Shed texture size: {cafe_exterior.size}"
+draw = ImageDraw.Draw(cafe_exterior)
+# Rebuild only the plaque in the same warm wood / brass palette as the shed.
+draw.rectangle((38, 30, 57, 40), fill=(47, 28, 22, 255), outline=(35, 22, 18, 255))
+draw.rectangle((39, 31, 56, 39), fill=(112, 62, 34, 255), outline=(207, 151, 75, 255))
+draw.line((40, 32, 55, 32), fill=(231, 186, 112, 255))
+glyphs = {
+    "C": ("111", "100", "100", "100", "111"),
+    "A": ("010", "101", "111", "101", "101"),
+    "F": ("111", "100", "110", "100", "100"),
+    "E": ("111", "100", "110", "100", "111"),
+}
+sign_x, sign_y = 41, 34
+for letter_index, letter in enumerate("CAFE"):
+    for gy, row in enumerate(glyphs[letter]):
+        for px, bit in enumerate(row):
+            if bit == "1":
+                draw.point((sign_x + letter_index * 4 + px, sign_y + gy), fill=(255, 229, 171, 255))
+# Accent over the final E spells CAFÉ.
+draw.point((53, 32), fill=(255, 229, 171, 255))
+draw.point((54, 32), fill=(255, 229, 171, 255))
+cafe_exterior.save(ASSETS / "CafeExterior.png", optimize=True)
+assert Image.open(ASSETS / "CafeExterior.png").size == (96, 96)
+
 COFFEES = [
 "Amber Roast","Maple Latte","Vanilla Cloud","Caramel Swirl","Mocha Velvet","Hazelnut Hearth","Cinnamon Cappuccino","Toffee Macchiato","Cocoa Bean Brew","Brown Sugar Latte",
 "Midnight Espresso","Honeycomb Coffee","Almond Cream Roast","Butterscotch Brew","Peppermint Mocha","Campfire Coffee","Gingerbread Latte","Coconut Cream Coffee","Cherry Mocha","Pecan Praline Brew",
@@ -153,6 +181,7 @@ ET.ElementTree(root).write(ASSETS/"kiosk-overlay.tmx",encoding="utf-8",xml_decla
 content = {
  "Format":"2.9.0",
  "Changes":[
+  {"LogName":"Load the vanilla Big Shed Cafe exterior with adapted Cafe sign","Action":"Load","Target":"Mods/{{ModId}}/CafeExterior","FromFile":"assets/CafeExterior.png"},
   {"LogName":"Load 100 unique drink sprites","Action":"Load","Target":"Mods/{{ModId}}/Drinks","FromFile":"assets/Drinks.png"},
   {"LogName":"Keep the Saloon entrance accessible at all times without changing NPC schedules","Action":"EditMap","Target":"Maps/Town, Maps/Town_spring, Maps/Town_summer, Maps/Town_fall, Maps/Town_winter","MapTiles":[{"Position":{"X":45,"Y":70},"Layer":"Buildings","SetProperties":{"Action":"Warp 14 24 Saloon"}}]},
   {"LogName":"Add 50 coffees and 50 teas","Action":"EditData","Target":"Data/Objects","Entries":objects},
@@ -258,7 +287,7 @@ content["Changes"].append({
         "BentleyPlayz_MoreDrinks_Cafe": {
             "Name": "More Drinks Coffee and Tea Cafe",
             "Description": "A cozy coffee and tea shop run by Gideon.",
-            "Texture": "Buildings/Big Shed",
+            "Texture": "Mods/{{ModId}}/CafeExterior",
             "Builder": "Robin",
             "BuildCost": 0,
             "BuildMaterials": [],
@@ -270,7 +299,7 @@ content["Changes"].append({
         }
     }
 })
-assert content["Changes"][-1]["Entries"]["BentleyPlayz_MoreDrinks_Cafe"]["Texture"] == "Buildings/Big Shed"
+assert content["Changes"][-1]["Entries"]["BentleyPlayz_MoreDrinks_Cafe"]["Texture"] == "Mods/{{ModId}}/CafeExterior"
 assert content["Changes"][-1]["Entries"]["BentleyPlayz_MoreDrinks_Cafe"]["IndoorMap"] == "Shed2"
 
 # Build-time guard: event scripts address NPCs by their INTERNAL id (the Data/Characters
@@ -287,7 +316,7 @@ assert "speak Gideon " not in _intro and "faceDirection Gideon " not in _intro, 
 
 manifest = {
  "Name":"BentleyPlayz More Drinks - Content",
- "Author":"BentleyPlayz","Version":"1.0.1",
+ "Author":"BentleyPlayz","Version":"1.0.2",
  "Description":"Content Patcher content for 50 coffees, 50 teas, the cafe building, and optional Saloon integration.",
  "UniqueID":"BentleyPlayz.MoreDrinks.Content",
  "Dependencies":[{"UniqueID":"BentleyPlayz.MoreDrinks","IsRequired":True}],
@@ -303,7 +332,8 @@ manifest = {
  encoding="utf-8")
 assert len(objects)==len(buffs)==len(stock)==len(catalog)==100
 assert len(seen_effects)==100
-assert len(list(ASSETS.glob("*.png")))==4
+assert len(list(ASSETS.glob("*.png")))==5
+assert Image.open(ASSETS / "CafeExterior.png").size == (96, 96)
 (OUT/"Saloon_Collision_Grid.md").write_text("""# Saloon station collision grid
 
 Map: `Maps/Saloon`
@@ -342,4 +372,4 @@ if not collision_grid.is_file():
     )
 assert collision_grid.is_file(), "Required Saloon collision-grid documentation wasn't generated."
 
-print("Generated Drinks.png (160x160), Kiosk.png (32x32), Gideon sprite/portraits, villager dialogue, and a 2x2 kiosk-overlay.tmx.")
+print("Generated Drinks.png, Kiosk.png, CafeExterior.png (vanilla Big Shed with CAFÉ sign), Gideon sprite/portraits, villager dialogue, and kiosk overlay.")

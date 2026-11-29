@@ -61,6 +61,7 @@ jobs:
           test -f release/BentleyPlayz_MoreDrinks_Content/content.json
           test -f release/BentleyPlayz_MoreDrinks_Content/assets/Drinks.png
           test -f release/BentleyPlayz_MoreDrinks_Content/assets/Kiosk.png
+          test -f release/BentleyPlayz_MoreDrinks_Content/assets/CafeExterior.png
           test -f release/BentleyPlayz_MoreDrinks_Content/assets/kiosk-overlay.tmx
           test -f release/BentleyPlayz_MoreDrinks_Content/Saloon_Collision_Grid.md
           DLL_COUNT=$(find release -name '*.dll' | wc -l)
@@ -94,6 +95,10 @@ jobs:
           assert "farmer 14 21" in event and "Gus 18 18" in event
           station = content / "assets/Kiosk.png"
           assert Image.open(station).size == (32, 32)
+          assert Image.open(content / "assets/CafeExterior.png").size == (96, 96)
+          cafe = next(c["Entries"]["BentleyPlayz_MoreDrinks_Cafe"] for c in cp["Changes"] if c["Target"] == "Data/Buildings")
+          assert cafe["Texture"] == "Mods/{{ModId}}/CafeExterior"
+          assert any(c.get("Action") == "Load" and c.get("Target") == "Mods/{{ModId}}/CafeExterior" and c.get("FromFile") == "assets/CafeExterior.png" for c in cp["Changes"])
           overlay = ET.parse(content / "assets/kiosk-overlay.tmx").getroot()
           assert overlay.attrib["width"] == "2" and overlay.attrib["height"] == "2"
           layers = {layer.attrib["name"]: layer for layer in overlay.findall("layer")}
@@ -104,7 +109,7 @@ jobs:
           assert buildings.attrib["width"] == buildings.attrib["height"] == "2"
           assert buildings.find("data").text.strip() == "0,0,3,4"
           grid = (content / "Saloon_Collision_Grid.md").read_text()
-          assert "2 columns × 1 row" in grid
+          assert "2 columns Ã— 1 row" in grid
           assert "decoration only" in grid
           print("Validated: separate root-manifest SMAPI and Content Patcher folders, 100 drinks, 100 buffs, unlimited stock, and kiosk map.")
           PY
