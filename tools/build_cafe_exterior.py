@@ -61,8 +61,8 @@ def recolor(img):
                     px[x, y] = ramp(c, "#0b3f47", "#6fd8cf", 0.06, 0.5)
             elif c in BRICKS and 76 <= x <= 97 and y <= 46:
                 px[x, y] = ramp(c, "#26434a", "#b9d3d0", 0.04, 0.72)
-            elif c == OUTLINE and not in_door:
-                px[x, y] = NAVY
+            elif c == OUTLINE:
+                px[x, y] = hx("#2a160c") if in_door else NAVY
             elif c in WALLS:
                 k = y % 4
                 px[x, y] = CREAM["hi"] if k == 0 else CREAM["shade"] if k == 3 else CREAM["base"]
@@ -110,18 +110,18 @@ def flower_box(d, x0, x1, y):
             d.point((x + 1, y - h), fill=blooms[(i + 1) % 4])
 
 
-def lights(d, y_base=77, x0=4, x1=107):
+def lights(d, y_base=73, x0=4, x1=107):
     cols = [hx("#ffe27a"), hx("#ff9ec0"), hx("#9ff0e6"), hx("#ffcf5a")]
     seg = [x0, 30, 56, 82, x1]
     n = 0
     for a, b in zip(seg, seg[1:]):
         for x in range(a, b + 1):
             t = (x - a) / (b - a)
-            y = y_base + round(3 * 4 * t * (1 - t))
+            y = y_base + round(2 * 4 * t * (1 - t))
             d.point((x, y), fill=hx("#2a2a2a"))
         for x in range(a + 3, b, 6):
             t = (x - a) / (b - a)
-            y = y_base + round(3 * 4 * t * (1 - t))
+            y = y_base + round(2 * 4 * t * (1 - t))
             c = cols[n % 4]
             n += 1
             d.point((x, y + 1), fill=c)
