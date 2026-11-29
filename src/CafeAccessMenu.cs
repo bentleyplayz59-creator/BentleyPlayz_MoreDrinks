@@ -237,6 +237,48 @@ internal sealed partial class ModEntry
         // Keep the familiar CarpenterMenu UI and blueprint selection, with custom placement completion.
         Game1.activeClickableMenu = menu;
     }
+
+    internal void OpenCafeMove(CafeAccessMenu parent)
+    {
+        if (!this.CafeModeEnabled)
+        {
+            Game1.addHUDMessage(new HUDMessage("Enable Saloon Compatibility before moving the Cafe.", 3));
+            Game1.playSound("cancel");
+            return;
+        }
+
+        Farm farm = Game1.getFarm();
+        Building? cafe = farm.buildings.FirstOrDefault(building => building.buildingType.Value == CafeBuildingId);
+        if (cafe is null)
+        {
+            Game1.addHUDMessage(new HUDMessage("Build the More Drinks Cafe before moving it.", 3));
+            Game1.playSound("cancel");
+            return;
+        }
+        if ((int)cafe.daysOfConstructionLeft.Value > 0 || (int)cafe.daysUntilUpgrade.Value > 0)
+        {
+            Game1.addHUDMessage(new HUDMessage("The Cafe must finish construction before it can be moved.", 3));
+            Game1.playSound("cancel");
+            return;
+        }
+
+        string returnLocation = Game1.currentLocation.NameOrUniqueName;
+        int returnTileX = (int)(Game1.player.Position.X / 64f);
+        int returnTileY = (int)(Game1.player.Position.Y / 64f);
+        var menu = new CafeMoveMenu(cafe);
+        if (!menu.ReadyToMove)
+        {
+            this.Monitor.Log("Could not initialize the Cafe-only building move menu; the original building was left untouched.", LogLevel.Error);
+            Game1.addHUDMessage(new HUDMessage("Couldn't open the Cafe move tool. Check the SMAPI log.", 3));
+            return;
+        }
+
+        this.BeginCafePlacement(menu, parent, returnLocation, returnTileX, returnTileY);
+        Game1.activeClickableMenu = menu;
+        Game1.globalFadeToBlack(menu.setUpForBuildingPlacement);
+        Game1.playSound("smallSelect");
+    }
+
 }
 
 internal sealed class CafeAccessMenu : IClickableMenu
@@ -249,6 +291,7 @@ internal sealed class CafeAccessMenu : IClickableMenu
     private readonly ModEntry mod;
     private readonly ClickableComponent toggleButton;
     private readonly ClickableComponent buildButton;
+    private readonly ClickableComponent moveButton;
     private string[] descriptionLines = Array.Empty<string>();
     private string[] footerLines = Array.Empty<string>();
     private int textLeft;
@@ -272,6 +315,13 @@ internal sealed class CafeAccessMenu : IClickableMenu
         {
             myID = 101,
             upNeighborID = 100,
+            downNeighborID = 102,
+            tryDefaultIfNoDownNeighborExists = true
+        };
+        this.moveButton = new ClickableComponent(Rectangle.Empty, "cafe-move", "Move Cafe")
+        {
+            myID = 102,
+            upNeighborID = 101,
             downNeighborID = -1,
             tryDefaultIfNoDownNeighborExists = true
         };
@@ -309,6 +359,7 @@ internal sealed class CafeAccessMenu : IClickableMenu
         int requiredHeight = topPadding + titleHeight + titleGap
             + descriptionHeight + descriptionGap
             + ButtonHeight + buttonGap
+            + ButtonHeight + buttonGap
             + ButtonHeight + footerGap
             + footerHeight + bottomPadding;
 
@@ -330,6 +381,8 @@ internal sealed class CafeAccessMenu : IClickableMenu
         this.toggleButton.bounds = new Rectangle(this.xPositionOnScreen + (this.width - buttonWidth) / 2, y, buttonWidth, ButtonHeight);
         y += ButtonHeight + buttonGap;
         this.buildButton.bounds = new Rectangle(this.xPositionOnScreen + (this.width - buttonWidth) / 2, y, buttonWidth, ButtonHeight);
+        y += ButtonHeight + buttonGap;
+        this.moveButton.bounds = new Rectangle(this.xPositionOnScreen + (this.width - buttonWidth) / 2, y, buttonWidth, ButtonHeight);
         y += ButtonHeight + footerGap;
         this.footerTop = y;
 
@@ -343,6 +396,8 @@ internal sealed class CafeAccessMenu : IClickableMenu
         this.toggleButton.rightNeighborID = -1;
         this.buildButton.leftNeighborID = -1;
         this.buildButton.rightNeighborID = -1;
+        this.moveButton.leftNeighborID = -1;
+        this.moveButton.rightNeighborID = -1;
         this.upperRightCloseButton.downNeighborID = this.toggleButton.myID;
         this.populateClickableComponentList();
     }
@@ -378,6 +433,12 @@ internal sealed class CafeAccessMenu : IClickableMenu
         if (this.buildButton.containsPoint(x, y))
         {
             this.mod.OpenCafeBuilding(this);
+            return;
+        }
+
+        if (this.moveButton.containsPoint(x, y))
+        {
+            this.mod.OpenCafeMove(this);
             return;
         }
     }
@@ -447,6 +508,17 @@ internal sealed class CafeAccessMenu : IClickableMenu
             buildLabel,
             new Vector2(this.buildButton.bounds.Center.X - buildWidth / 2f, this.buildButton.bounds.Y + (ButtonHeight - Game1.smallFont.LineSpacing) / 2f),
             Game1.textColor
+        );
+
+        IClickableMenu.drawTextureBox(b, this.moveButton.bounds.X, this.moveButton.bounds.Y, this.moveButton.bounds.Width, this.moveButton.bounds.Height, Color.White);
+        string moveLabel = "Move Cafe";
+        float moveWidth = Game1.smallFont.MeasureString(moveLabel).X;
+        Color moveColor = this.mod.CafeExists() ? Game1.textColor : Color.Gray;
+        b.DrawString(
+            Game1.smallFont,
+            moveLabel,
+            new Vector2(this.moveButton.bounds.Center.X - moveWidth / 2f, this.moveButton.bounds.Y + (ButtonHeight - Game1.smallFont.LineSpacing) / 2f),
+            moveColor
         );
 
         DrawWrappedLines(b, this.footerLines, this.textLeft, this.footerTop, Game1.smallFont);
