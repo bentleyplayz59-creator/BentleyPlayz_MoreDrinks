@@ -16,18 +16,12 @@ internal sealed class CafeMoveMenu : CarpenterMenu
     private static readonly FieldInfo? BuildingToMoveField = typeof(CarpenterMenu).GetField("buildingToMove", Flags);
 
     private readonly Building cafe;
-    private readonly int originalTileX;
-    private readonly int originalTileY;
-
     public bool ReadyToMove { get; }
 
     public CafeMoveMenu(Building cafe)
         : base(Game1.builder_robin, Game1.getFarm())
     {
         this.cafe = cafe;
-        this.originalTileX = (int)cafe.tileX;
-        this.originalTileY = (int)cafe.tileY;
-
         if (MovingField is null || BuildingToMoveField is null)
             return;
 
@@ -57,9 +51,7 @@ internal sealed class CafeMoveMenu : CarpenterMenu
 
         // Vanilla clears buildingToMove only after a successful placement. Close immediately
         // then, preventing its next click from selecting any other farm building.
-        bool moveCompleted = BuildingToMoveField?.GetValue(this) is null
-            && !this.cafe.isMoving
-            && ((int)this.cafe.tileX != this.originalTileX || (int)this.cafe.tileY != this.originalTileY);
+        bool moveCompleted = BuildingToMoveField?.GetValue(this) is null && !this.cafe.isMoving;
 
         if (moveCompleted)
         {
