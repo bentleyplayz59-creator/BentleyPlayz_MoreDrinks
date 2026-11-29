@@ -49,37 +49,37 @@ jobs:
             false
           }
 
-      - name: Assemble one combined mod folder
+      - name: Assemble installable SMAPI mod and Content Patcher pack
         run: |
-          mkdir -p release/BentleyPlayz_MoreDrinks/Code
-          cp Code/manifest.json release/BentleyPlayz_MoreDrinks/Code/manifest.json
-          cp src/bin/Release/net6.0/BentleyPlayz.MoreDrinks.dll release/BentleyPlayz_MoreDrinks/Code/
-          cp -r dist/BentleyPlayz_MoreDrinks/Content release/BentleyPlayz_MoreDrinks/Content
-          test ! -f release/BentleyPlayz_MoreDrinks/manifest.json
-          test -f release/BentleyPlayz_MoreDrinks/Code/manifest.json
-          test -f release/BentleyPlayz_MoreDrinks/Code/BentleyPlayz.MoreDrinks.dll
-          test -f release/BentleyPlayz_MoreDrinks/Content/manifest.json
-          test -f release/BentleyPlayz_MoreDrinks/Content/content.json
-          test -f release/BentleyPlayz_MoreDrinks/Content/assets/Drinks.png
-          test -f release/BentleyPlayz_MoreDrinks/Content/assets/Kiosk.png
-          test -f release/BentleyPlayz_MoreDrinks/Content/assets/kiosk-overlay.tmx
-          test -f release/BentleyPlayz_MoreDrinks/Content/Saloon_Collision_Grid.md
-          DLL_COUNT=$(find release/BentleyPlayz_MoreDrinks -name '*.dll' | wc -l)
+          mkdir -p release/BentleyPlayz_MoreDrinks release/BentleyPlayz_MoreDrinks_Content
+          cp Code/manifest.json release/BentleyPlayz_MoreDrinks/manifest.json
+          cp src/bin/Release/net6.0/BentleyPlayz.MoreDrinks.dll release/BentleyPlayz_MoreDrinks/
+          cp -r dist/BentleyPlayz_MoreDrinks/Content/. release/BentleyPlayz_MoreDrinks_Content/
+          test -f release/BentleyPlayz_MoreDrinks/manifest.json
+          test -f release/BentleyPlayz_MoreDrinks/BentleyPlayz.MoreDrinks.dll
+          test -f release/BentleyPlayz_MoreDrinks_Content/manifest.json
+          test -f release/BentleyPlayz_MoreDrinks_Content/content.json
+          test -f release/BentleyPlayz_MoreDrinks_Content/assets/Drinks.png
+          test -f release/BentleyPlayz_MoreDrinks_Content/assets/Kiosk.png
+          test -f release/BentleyPlayz_MoreDrinks_Content/assets/kiosk-overlay.tmx
+          test -f release/BentleyPlayz_MoreDrinks_Content/Saloon_Collision_Grid.md
+          DLL_COUNT=$(find release -name '*.dll' | wc -l)
           test "$DLL_COUNT" -eq 1
           python - <<'PY'
           import json
           import xml.etree.ElementTree as ET
           from pathlib import Path
           from PIL import Image
-          root = Path("release/BentleyPlayz_MoreDrinks")
+          root = Path("release")
+          code = root / "BentleyPlayz_MoreDrinks"
+          content = root / "BentleyPlayz_MoreDrinks_Content"
           for p in root.rglob("*.json"):
               json.loads(p.read_text(encoding="utf-8"))
-          main_manifest = json.loads((root/"Code/manifest.json").read_text(encoding="utf-8"))
+          main_manifest = json.loads((code / "manifest.json").read_text(encoding="utf-8"))
           assert main_manifest["EntryDll"] == "BentleyPlayz.MoreDrinks.dll"
-          assert (root/"Code"/main_manifest["EntryDll"]).is_file()
-          assert not (root/"manifest.json").exists()
-          assert (root/"Content/manifest.json").is_file()
-          cp = json.loads((root/"Content/content.json").read_text(encoding="utf-8"))
+          assert (code / main_manifest["EntryDll"]).is_file()
+          assert (content / "manifest.json").is_file()
+          cp = json.loads((content / "content.json").read_text(encoding="utf-8"))
           objs = next(c["Entries"] for c in cp["Changes"] if c["Target"] == "Data/Objects")
           buffs = next(c["Entries"] for c in cp["Changes"] if c["Target"] == "Data/Buffs")
           shop = next(c["Entries"]["BentleyPlayz_MoreDrinks"]["Items"] for c in cp["Changes"] if c["Target"] == "Data/Shops")
@@ -92,9 +92,9 @@ jobs:
           assert any(k.startswith("BentleyPlayz_MoreDrinks_GusIntro/") for k in events)
           event = next(v for k, v in events.items() if k.startswith("BentleyPlayz_MoreDrinks_GusIntro/"))
           assert "farmer 14 21" in event and "Gus 18 18" in event
-          station = root/"Content/assets/Kiosk.png"
+          station = content / "assets/Kiosk.png"
           assert Image.open(station).size == (32, 32)
-          overlay = ET.parse(root/"Content/assets/kiosk-overlay.tmx").getroot()
+          overlay = ET.parse(content / "assets/kiosk-overlay.tmx").getroot()
           assert overlay.attrib["width"] == "2" and overlay.attrib["height"] == "2"
           layers = {layer.attrib["name"]: layer for layer in overlay.findall("layer")}
           front = layers["Front"]
@@ -103,10 +103,10 @@ jobs:
           assert front.find("data").text.strip() == "1,2,0,0"
           assert buildings.attrib["width"] == buildings.attrib["height"] == "2"
           assert buildings.find("data").text.strip() == "0,0,3,4"
-          # Only the bottom Buildings row is solid and interactive; the top Front row is decorative.
-          assert "2 columns Ã— 1 row" in (root/"Content/Saloon_Collision_Grid.md").read_text()
-          assert "decoration only" in (root/"Content/Saloon_Collision_Grid.md").read_text()
-          print("Validated: 100 drinks, 100 buffs, unlimited stock, safe event staging, 32x32 kiosk art, 2x2 visual overlay, and a 2x1 solid shop footprint.")
+          grid = (content / "Saloon_Collision_Grid.md").read_text()
+          assert "2 columns × 1 row" in grid
+          assert "decoration only" in grid
+          print("Validated: separate root-manifest SMAPI and Content Patcher folders, 100 drinks, 100 buffs, unlimited stock, and kiosk map.")
           PY
       - name: Upload installable mod folder as artifact
         uses: actions/upload-artifact@v4
