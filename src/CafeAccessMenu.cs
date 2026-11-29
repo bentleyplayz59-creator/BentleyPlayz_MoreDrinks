@@ -192,7 +192,7 @@ internal sealed class CafeAccessMenu : IClickableMenu
     public override void draw(SpriteBatch b)
     {
         Game1.drawDialogueBox(this.xPositionOnScreen, this.yPositionOnScreen, this.width, this.height, false, true);
-        b.DrawString(Game1.dialogueFont, "Cafe Access", new Vector2(this.xPositionOnScreen + 48, this.yPositionOnScreen + 38), Game1.textColor);
+        b.DrawString(Game1.dialogueFont, "Cafe Settings", new Vector2(this.xPositionOnScreen + 48, this.yPositionOnScreen + 38), Game1.textColor);
         b.DrawString(Game1.smallFont, "OFF keeps the existing Saloon integration. ON restores the vanilla Saloon", new Vector2(this.xPositionOnScreen + 52, this.yPositionOnScreen + 88), Game1.textColor);
         b.DrawString(Game1.smallFont, "and moves Gideon to your built Cafe.", new Vector2(this.xPositionOnScreen + 52, this.yPositionOnScreen + 108), Game1.textColor);
         IClickableMenu.drawTextureBox(b, this.toggleBounds.X, this.toggleBounds.Y, this.toggleBounds.Width, this.toggleBounds.Height, Color.White);
