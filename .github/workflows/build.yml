@@ -87,7 +87,10 @@ jobs:
           code = root / "BentleyPlayz_MoreDrinks"
           content = root / "BentleyPlayz_MoreDrinks_Content"
           for p in root.rglob("*.json"):
-              json.loads(p.read_text(encoding="utf-8"))
+              try:
+                  json.loads(p.read_text(encoding="utf-8"))
+              except Exception as error:
+                  raise AssertionError(f"Invalid JSON file {p}: {error}") from error
           main_manifest = json.loads((code / "manifest.json").read_text(encoding="utf-8"))
           assert main_manifest["EntryDll"] == "BentleyPlayz.MoreDrinks.dll"
           assert (code / main_manifest["EntryDll"]).is_file()
