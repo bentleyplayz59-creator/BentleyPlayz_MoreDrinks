@@ -123,7 +123,7 @@ internal sealed partial class ModEntry
         }));
     }
 
-    private void ApplyGideonLocation()
+    internal void ApplyGideonLocation()
     {
         if (!Context.IsWorldReady)
             return;

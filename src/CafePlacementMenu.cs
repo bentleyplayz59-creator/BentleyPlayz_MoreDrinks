@@ -70,7 +70,13 @@ internal sealed class CafePlacementMenu : CarpenterMenu
                     this.freeze = true;
                     Game1.playSound("axe");
                     // Our exit function restores the original map and parent menu.
-                    DelayedAction.functionAfterDelay(() => this.exitThisMenu(), 2000);
+                    DelayedAction.functionAfterDelay(() =>
+                    {
+                        // BuildDays is zero for this blueprint. Once the placement transition
+                        // finishes, move Gideon into the newly created Cafe interior when ON.
+                        this.mod.ApplyGideonLocation();
+                        this.exitThisMenu();
+                    }, 2000);
                 }
                 else
                 {
