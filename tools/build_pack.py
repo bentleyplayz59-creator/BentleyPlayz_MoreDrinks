@@ -260,7 +260,7 @@ manifest = {
  "Author":"BentleyPlayz","Version":"1.0.1",
  "Description":"Content Patcher content for 50 coffees, 50 teas, the café building, and optional Saloon integration.",
  "UniqueID":"BentleyPlayz.MoreDrinks.Content",
- "Dependencies":[{"UniqueID":"BentleyPlayz.MoreDrinks","IsRequired":true}],
+ "Dependencies":[{"UniqueID":"BentleyPlayz.MoreDrinks","IsRequired":True}],
  "ContentPackFor":{"UniqueID":"Pathoschild.ContentPatcher","MinimumVersion":"2.9.0"}
 }
 (OUT/"content.json").write_text(json.dumps(content,indent=2,ensure_ascii=False),encoding="utf-8")
