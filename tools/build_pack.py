@@ -31,7 +31,7 @@ for letter_index, letter in enumerate("CAFE"):
         for px, bit in enumerate(row):
             if bit == "1":
                 draw.point((sign_x + letter_index * 4 + px, sign_y + gy), fill=(255, 229, 171, 255))
-# Accent over the final E spells CAF�.
+# Accent over the final E spells Cafe.
 draw.point((53, 32), fill=(255, 229, 171, 255))
 draw.point((54, 32), fill=(255, 229, 171, 255))
 cafe_exterior.save(ASSETS / "CafeExterior.png", optimize=True)
@@ -337,8 +337,8 @@ assert Image.open(ASSETS / "CafeExterior.png").size == (96, 96)
 (OUT/"Saloon_Collision_Grid.md").write_text("""# Saloon station collision grid
 
 Map: `Maps/Saloon`
-Solid, interactive footprint: `(16,19)`, **2 columns × 1 row** (Buildings layer, unchanged).
-Decorative overlay: `(16,18)`, 2 columns × 1 row (Front layer counter top, no action, no collision).
+Solid, interactive footprint: `(16,19)`, **2 columns Ã 1 row** (Buildings layer, unchanged).
+Decorative overlay: `(16,18)`, 2 columns Ã 1 row (Front layer counter top, no action, no collision).
 Coordinates use zero-based tile coordinates.
 
 | y | x=14 | x=15 | x=16 | x=17 | x=18 | x=19 |
@@ -372,4 +372,4 @@ if not collision_grid.is_file():
     )
 assert collision_grid.is_file(), "Required Saloon collision-grid documentation wasn't generated."
 
-print("Generated Drinks.png, Kiosk.png, CafeExterior.png (vanilla Big Shed with CAF� sign), Gideon sprite/portraits, villager dialogue, and kiosk overlay.")
+print("Generated Drinks.png, Kiosk.png, CafeExterior.png (vanilla Big Shed with Cafe sign), Gideon sprite/portraits, villager dialogue, and kiosk overlay.")
