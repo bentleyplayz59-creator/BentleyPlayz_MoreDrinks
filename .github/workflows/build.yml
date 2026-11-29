@@ -55,17 +55,29 @@ jobs:
           cp Code/manifest.json release/BentleyPlayz_MoreDrinks/manifest.json
           cp src/bin/Release/net6.0/BentleyPlayz.MoreDrinks.dll release/BentleyPlayz_MoreDrinks/
           cp -r dist/BentleyPlayz_MoreDrinks/Content/. release/BentleyPlayz_MoreDrinks_Content/
-          test -f release/BentleyPlayz_MoreDrinks/manifest.json
-          test -f release/BentleyPlayz_MoreDrinks/BentleyPlayz.MoreDrinks.dll
-          test -f release/BentleyPlayz_MoreDrinks_Content/manifest.json
-          test -f release/BentleyPlayz_MoreDrinks_Content/content.json
-          test -f release/BentleyPlayz_MoreDrinks_Content/assets/Drinks.png
-          test -f release/BentleyPlayz_MoreDrinks_Content/assets/Kiosk.png
-          test -f release/BentleyPlayz_MoreDrinks_Content/assets/CafeExterior.png || { echo "::error::Missing packaged CafeExterior.png"; false; }
-          test -f release/BentleyPlayz_MoreDrinks_Content/assets/kiosk-overlay.tmx
-          test -f release/BentleyPlayz_MoreDrinks_Content/Saloon_Collision_Grid.md
+          for f in \
+            release/BentleyPlayz_MoreDrinks/manifest.json \
+            release/BentleyPlayz_MoreDrinks/BentleyPlayz.MoreDrinks.dll \
+            release/BentleyPlayz_MoreDrinks_Content/manifest.json \
+            release/BentleyPlayz_MoreDrinks_Content/content.json \
+            release/BentleyPlayz_MoreDrinks_Content/assets/Drinks.png \
+            release/BentleyPlayz_MoreDrinks_Content/assets/Kiosk.png \
+            release/BentleyPlayz_MoreDrinks_Content/assets/CafeExterior.png \
+            release/BentleyPlayz_MoreDrinks_Content/assets/kiosk-overlay.tmx \
+            release/BentleyPlayz_MoreDrinks_Content/Saloon_Collision_Grid.md; do
+            if [ -f "$f" ]; then
+              echo "::notice::Found packaged file: $f"
+            else
+              echo "::error::Missing packaged file: $f"
+              false
+            fi
+          done
           DLL_COUNT=$(find release -name '*.dll' | wc -l)
-          test "$DLL_COUNT" -eq 1
+          echo "::notice::Packaged DLL count: $DLL_COUNT"
+          if [ "$DLL_COUNT" -ne 1 ]; then
+            echo "::error::Expected exactly one DLL in release, found $DLL_COUNT"
+            false
+          fi
           python - <<'PY'
           import json
           import xml.etree.ElementTree as ET
