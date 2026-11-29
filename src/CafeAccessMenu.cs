@@ -44,6 +44,7 @@ internal sealed partial class ModEntry
         string? savedMode = this.Helper.Data.ReadSaveData<string>(CafeModeKey);
         this.cafeCompatibilityMode = !string.Equals(savedMode, "false", StringComparison.OrdinalIgnoreCase);
         this.Monitor.Log($"Cafe compatibility mode: {(this.cafeCompatibilityMode ? "ON" : "OFF")}.", LogLevel.Info);
+        this.cafeMapRefreshPending = true;
         // Content Patcher refreshes this token on its configured context update.
         // The generated map/shop patches use OnLocationChange and OnTimeChange.
     }
@@ -278,9 +279,9 @@ internal sealed class CafeAccessMenu : IClickableMenu
         this.textLeft = this.xPositionOnScreen + this.horizontalPadding;
 
         this.descriptionLines = Game1.parseText(Description, Game1.smallFont, this.textWidth)
-            .Split(new[] { '\\n' }, StringSplitOptions.None);
+            .Split(new[] { '\n' }, StringSplitOptions.None);
         this.footerLines = Game1.parseText(Footer, Game1.smallFont, this.textWidth)
-            .Split(new[] { '\\n' }, StringSplitOptions.None);
+            .Split(new[] { '\n' }, StringSplitOptions.None);
 
         int titleHeight = (int)Math.Ceiling(Game1.dialogueFont.MeasureString("Cafe Settings").Y);
         int descriptionHeight = this.descriptionLines.Length * Game1.smallFont.LineSpacing;
