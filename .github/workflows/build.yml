@@ -49,12 +49,27 @@ jobs:
             false
           }
 
+      - name: Generate redesigned cafe exterior (overrides legacy CafeExterior.png)
+        run: |
+          ASSET=dist/BentleyPlayz_MoreDrinks/Content/assets/CafeExterior.png
+          python tools/build_cafe_exterior.py "$ASSET"
+          python - "$ASSET" <<'PY'
+          import sys, hashlib
+          from PIL import Image
+          p = sys.argv[1]
+          im = Image.open(p)
+          assert im.size == (112, 128), im.size
+          van = Image.open("reference-assets/Buildings_Big Shed.png").convert("RGBA")
+          assert im.convert("RGBA").tobytes() != van.tobytes(), "CafeExterior.png is still the vanilla shed"
+          print("::notice::CafeExterior.png redesigned, size", im.size, "sha256", hashlib.sha256(open(p, "rb").read()).hexdigest())
+          PY
+
       - name: Assemble installable SMAPI mod and Content Patcher pack
         run: |
           mkdir -p release/BentleyPlayz_MoreDrinks release/BentleyPlayz_MoreDrinks_Content
           cp Code/manifest.json release/BentleyPlayz_MoreDrinks/manifest.json
           cp src/bin/Release/net6.0/BentleyPlayz.MoreDrinks.dll release/BentleyPlayz_MoreDrinks/
-          cp -r dist/BentleyPlayz_MoreDrinks/Content/. release/BentleyPlayz_MoreDrinks_Content/
+          cp -r dist/BentleyPlayz_MoreDrinks_Content/. release/BentleyPlayz_MoreDrinks_Content/
           for f in \
             release/BentleyPlayz_MoreDrinks/manifest.json \
             release/BentleyPlayz_MoreDrinks/BentleyPlayz.MoreDrinks.dll \
