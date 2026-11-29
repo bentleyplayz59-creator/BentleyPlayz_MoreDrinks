@@ -24,10 +24,10 @@ MAP_NAME = "BentleyPlayz_MoreDrinks_CafeInterior"
 # Left end 918 (cap) + 950 (front); top 919 (Front); front panel 951 (Buildings);
 # right end 894 (cap) + 951 (front). All tiles come from townInterior (first tileset).
 # Do NOT repoint the second tileset: Shed2's border cells use its ids and must stay blank.
-# Counter spans the full checkered bay (x4..14); Gideon stands at (9, 5), directly behind its centre.
+# Counter spans the full checkered bay (x4..14); Gideon's configured tile is (9, 6).
 # GIDEON_TILE must match CafeGideonTileX/Y in src/CafeAccessMenu.cs.
 LEFT, RIGHT = 4, 14
-GIDEON_TILE = (9, 5)
+GIDEON_TILE = (9, 6)
 # Shop the counter opens: the same unlimited-stock More Drinks shop as the Saloon kiosk (same action
 # string, same Data/Shops id). Gus's vanilla "Saloon" shop is never touched. Customers stand at y8
 # facing up, so the action lives on the counter front panel row (Buildings layer, y7).

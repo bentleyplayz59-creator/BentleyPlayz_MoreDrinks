@@ -23,10 +23,10 @@ internal sealed partial class ModEntry
     private const string CafeModeKey = "CafeCompatibilityMode";
     private bool cafeCompatibilityMode = true;
     private NPC? cachedGideon;
-    // Tile Gideon stands on inside the Cafe: directly behind the service counter (counter top row
-    // is y6). Must match GIDEON_TILE in tools/build_cafe_interior.py, which validates it.
+    // Configured tile for Gideon inside the Cafe. Must match GIDEON_TILE in
+    // tools/build_cafe_interior.py, which validates the same position.
     private const int CafeGideonTileX = 9;
-    private const int CafeGideonTileY = 5;
+    private const int CafeGideonTileY = 6;
     private readonly HashSet<OptionsPage> cafeButtonPages = new();
 
     private void RegisterCafeModeToken()
