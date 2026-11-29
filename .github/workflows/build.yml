@@ -38,6 +38,14 @@ jobs:
           mkdir --parents "$HOME/.steam/steam/steamapps/common"
           mv __mod_ref_assemblies "$HOME/.steam/steam/steamapps/common/Stardew Valley"
 
+      - name: Verify no Harmony dependency or patching code
+        run: |
+          if grep -RInE 'HarmonyLib|EnableHarmony|new Harmony|HarmonyMethod|AccessTools' src; then
+            echo "::error::Harmony references are forbidden in this project."
+            false
+          fi
+          echo "No Harmony references found in src/."
+
       - name: Restore and compile the SMAPI DLL
         run: |
           dotnet restore src/BentleyMoreDrinks.csproj

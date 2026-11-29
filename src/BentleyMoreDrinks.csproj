@@ -2,14 +2,13 @@
   <PropertyGroup>
     <AssemblyName>BentleyPlayz.MoreDrinks</AssemblyName>
     <RootNamespace>BentleyPlayz.MoreDrinks</RootNamespace>
-    <Version>1.0.2</Version>
+    <Version>1.0.3</Version>
     <TargetFramework>net6.0</TargetFramework>
     <LangVersion>10.0</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <EnableModDeploy>false</EnableModDeploy>
     <EnableModZip>false</EnableModZip>
-    <EnableHarmony>true</EnableHarmony>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Pathoschild.Stardew.ModBuildConfig" Version="4.3.2" />
