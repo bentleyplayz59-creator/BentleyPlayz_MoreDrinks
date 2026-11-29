@@ -141,13 +141,9 @@ internal sealed partial class ModEntry
 
         blueprintIndexField.SetValue(menu, cafeIndex);
         menu.GetType().GetMethod("setNewActiveBlueprint", flags)?.Invoke(menu, null);
-        // Register this exact menu instance. The Harmony prefix intercepts both vanilla
-        // Carpenter return callbacks, including the delayed callback after successful placement.
-        CarpenterMenuReturnPatch.Register(menu, () =>
-        {
-            Game1.warpFarmer(returnLocation, returnTileX, returnTileY, false);
-            Game1.activeClickableMenu = parent;
-        });
+        // Track the newly placed Cafe and close this menu on the placement tick,
+        // before vanilla starts its delayed return-to-Robin transition.
+        this.BeginCafePlacement(menu, parent, returnLocation, returnTileX, returnTileY);
 
         // Keep the normal CarpenterMenu visible with the Café blueprint selected.
         // The player starts placement using Robin's standard Build button, preserving
