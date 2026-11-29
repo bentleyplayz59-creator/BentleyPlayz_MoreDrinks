@@ -1,9 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using StardewModdingAPI;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+using StardewModdingAPI;
 using StardewValley;
 using StardewValley.Buildings;
 using StardewValley.Menus;
@@ -19,7 +20,7 @@ internal sealed partial class ModEntry
 {
     internal const string CafeBuildingId = "BentleyPlayz_MoreDrinks_Cafe";
     private const string CafeModeKey = "CafeCompatibilityMode";
-    private bool cafeCompatibilityMode;
+    private bool cafeCompatibilityMode = true;
     private NPC? cachedGideon;
     private readonly HashSet<OptionsPage> cafeButtonPages = new();
 
@@ -37,7 +38,10 @@ internal sealed partial class ModEntry
 
     private void LoadCafeMode()
     {
-        this.cafeCompatibilityMode = string.Equals(this.Helper.Data.ReadSaveData<string>(CafeModeKey), "true", StringComparison.OrdinalIgnoreCase);
+        // New saves default to ON (vanilla Saloon restored). Preserve an explicit
+        // preference already stored in an existing save.
+        string? savedMode = this.Helper.Data.ReadSaveData<string>(CafeModeKey);
+        this.cafeCompatibilityMode = !string.Equals(savedMode, "false", StringComparison.OrdinalIgnoreCase);
         this.Monitor.Log($"Cafe compatibility mode: {(this.cafeCompatibilityMode ? "ON" : "OFF")}.", LogLevel.Info);
     }
 
@@ -151,53 +155,217 @@ internal sealed partial class ModEntry
 
 internal sealed class CafeAccessMenu : IClickableMenu
 {
+    private const int HorizontalPadding = 48;
+    private const int ButtonHeight = 58;
+    private const string Description = "ON restores the vanilla Saloon and moves Gideon into your built Cafe. OFF keeps the existing Saloon integration.";
+    private const string Footer = "The placeholder Cafe uses the vanilla Shed exterior and interior. Building cost: free; Robin's vanilla building prices are unchanged.";
+
     private readonly ModEntry mod;
-    private readonly Rectangle toggleBounds;
-    private readonly Rectangle buildBounds;
-    private readonly Rectangle closeBounds;
+    private readonly ClickableComponent toggleButton;
+    private readonly ClickableComponent buildButton;
+    private string[] descriptionLines = Array.Empty<string>();
+    private string[] footerLines = Array.Empty<string>();
+    private int textLeft;
+    private int textWidth;
+    private int titleTop;
+    private int descriptionTop;
+    private int toggleTop;
+    private int buildTop;
+    private int footerTop;
 
     public CafeAccessMenu(ModEntry mod)
-        : base(Game1.uiViewport.Width / 2 - 320, Game1.uiViewport.Height / 2 - 190, 640, 380)
+        : base(0, 0, 800, 400, showUpperRightCloseButton: true)
     {
         this.mod = mod;
-        this.toggleBounds = new Rectangle(this.xPositionOnScreen + 50, this.yPositionOnScreen + 125, 540, 58);
-        this.buildBounds = new Rectangle(this.xPositionOnScreen + 50, this.yPositionOnScreen + 215, 540, 58);
-        this.closeBounds = new Rectangle(this.xPositionOnScreen + this.width - 48, this.yPositionOnScreen + 16, 32, 32);
+        this.toggleButton = new ClickableComponent(Rectangle.Empty, "cafe-toggle", "Saloon Compatibility")
+        {
+            myID = 100,
+            downNeighborID = 101,
+            upNeighborID = IClickableMenu.upperRightCloseButton_ID,
+            tryDefaultIfNoDownNeighborExists = true
+        };
+        this.buildButton = new ClickableComponent(Rectangle.Empty, "cafe-build", "Build Cafe")
+        {
+            myID = 101,
+            upNeighborID = 100,
+            downNeighborID = -1,
+            tryDefaultIfNoDownNeighborExists = true
+        };
+
+        this.LayoutMenu();
+        this.populateClickableComponentList();
+        if (Game1.options.SnappyMenus)
+            this.snapToDefaultClickableComponent();
     }
+
+    private void LayoutMenu()
+    {
+        int availableWidth = Math.Max(240, Game1.uiViewport.Width - 64);
+        this.width = Math.Min(800, availableWidth);
+        this.textWidth = Math.Max(120, this.width - HorizontalPadding * 2);
+        this.textLeft = this.xPositionOnScreen + HorizontalPadding;
+
+        this.descriptionLines = Game1.parseText(Description, Game1.smallFont, this.textWidth)
+            .Split(new[] { '\n' }, StringSplitOptions.None);
+        this.footerLines = Game1.parseText(Footer, Game1.smallFont, this.textWidth)
+            .Split(new[] { '\n' }, StringSplitOptions.None);
+
+        int titleHeight = (int)Math.Ceiling(Game1.dialogueFont.MeasureString("Cafe Settings").Y);
+        int descriptionHeight = this.descriptionLines.Length * Game1.smallFont.LineSpacing;
+        int footerHeight = this.footerLines.Length * Game1.smallFont.LineSpacing;
+
+        const int topPadding = 28;
+        const int bottomPadding = 26;
+        const int titleGap = 12;
+        const int descriptionGap = 16;
+        const int buttonGap = 14;
+        const int footerGap = 18;
+
+        int requiredHeight = topPadding + titleHeight + titleGap
+            + descriptionHeight + descriptionGap
+            + ButtonHeight + buttonGap
+            + ButtonHeight + footerGap
+            + footerHeight + bottomPadding;
+
+        int maxHeight = Math.Max(260, Game1.uiViewport.Height - 48);
+        this.height = Math.Min(requiredHeight, maxHeight);
+
+        Vector2 position = Utility.getTopLeftPositionForCenteringOnScreen(this.width, this.height);
+        this.xPositionOnScreen = (int)position.X;
+        this.yPositionOnScreen = (int)position.Y;
+        this.textLeft = this.xPositionOnScreen + HorizontalPadding;
+
+        int y = this.yPositionOnScreen + topPadding;
+        this.titleTop = y;
+        y += titleHeight + titleGap;
+        this.descriptionTop = y;
+        y += descriptionHeight + descriptionGap;
+
+        int buttonWidth = Math.Max(120, this.width - HorizontalPadding * 2);
+        this.toggleButton.bounds = new Rectangle(this.xPositionOnScreen + (this.width - buttonWidth) / 2, y, buttonWidth, ButtonHeight);
+        y += ButtonHeight + buttonGap;
+        this.buildButton.bounds = new Rectangle(this.xPositionOnScreen + (this.width - buttonWidth) / 2, y, buttonWidth, ButtonHeight);
+        y += ButtonHeight + footerGap;
+        this.footerTop = y;
+
+        this.upperRightCloseButton.bounds = new Rectangle(
+            this.xPositionOnScreen + this.width - 36,
+            this.yPositionOnScreen - 8,
+            48,
+            48
+        );
+        this.toggleButton.leftNeighborID = -1;
+        this.toggleButton.rightNeighborID = -1;
+        this.buildButton.leftNeighborID = -1;
+        this.buildButton.rightNeighborID = -1;
+        this.upperRightCloseButton.downNeighborID = this.toggleButton.myID;
+        this.populateClickableComponentList();
+    }
+
+    public override void gameWindowSizeChanged(Rectangle oldBounds, Rectangle newBounds)
+    {
+        base.gameWindowSizeChanged(oldBounds, newBounds);
+        this.LayoutMenu();
+        if (Game1.options.SnappyMenus)
+            this.snapToDefaultClickableComponent();
+    }
+
+    public override void snapToDefaultClickableComponent()
+    {
+        this.currentlySnappedComponent = this.toggleButton;
+    }
+
+    public override bool readyToClose() => true;
 
     public override void receiveLeftClick(int x, int y, bool playSound = true)
     {
         base.receiveLeftClick(x, y, playSound);
-        if (this.closeBounds.Contains(x, y))
-        {
-            Game1.activeClickableMenu = null;
+        if (Game1.activeClickableMenu != this)
             return;
-        }
-        if (this.toggleBounds.Contains(x, y))
+
+        if (this.toggleButton.containsPoint(x, y))
         {
             this.mod.SetCafeMode(!this.mod.CafeModeEnabled);
             Game1.playSound("drumkit6");
             return;
         }
-        if (this.buildBounds.Contains(x, y))
+
+        if (this.buildButton.containsPoint(x, y))
         {
             this.mod.OpenCafeBuilding(this);
             return;
         }
     }
 
+    public override void receiveKeyPress(Keys key)
+    {
+        base.receiveKeyPress(key);
+    }
+
+    public override void receiveGamePadButton(Buttons button)
+    {
+        if (button == Buttons.B && this.readyToClose())
+        {
+            this.exitThisMenu();
+            return;
+        }
+
+        base.receiveGamePadButton(button);
+    }
+
+    public override void performHoverAction(int x, int y)
+    {
+        base.performHoverAction(x, y);
+    }
+
+    private static void DrawWrappedLines(SpriteBatch b, string[] lines, int x, int y, SpriteFont font)
+    {
+        foreach (string line in lines)
+        {
+            b.DrawString(font, line, new Vector2(x, y), Game1.textColor);
+            y += font.LineSpacing;
+        }
+    }
+
     public override void draw(SpriteBatch b)
     {
+        b.Draw(Game1.fadeToBlackRect, Game1.graphics.GraphicsDevice.Viewport.Bounds, Color.Black * 0.6f);
         Game1.drawDialogueBox(this.xPositionOnScreen, this.yPositionOnScreen, this.width, this.height, false, true);
-        b.DrawString(Game1.dialogueFont, "Cafe Settings", new Vector2(this.xPositionOnScreen + 48, this.yPositionOnScreen + 38), Game1.textColor);
-        b.DrawString(Game1.smallFont, "OFF keeps the existing Saloon integration. ON restores the vanilla Saloon", new Vector2(this.xPositionOnScreen + 52, this.yPositionOnScreen + 88), Game1.textColor);
-        b.DrawString(Game1.smallFont, "and moves Gideon to your built Cafe.", new Vector2(this.xPositionOnScreen + 52, this.yPositionOnScreen + 108), Game1.textColor);
-        IClickableMenu.drawTextureBox(b, this.toggleBounds.X, this.toggleBounds.Y, this.toggleBounds.Width, this.toggleBounds.Height, Color.White);
-        b.DrawString(Game1.dialogueFont, "Saloon Compatibility: " + (this.mod.CafeModeEnabled ? "ON" : "OFF"), new Vector2(this.toggleBounds.X + 18, this.toggleBounds.Y + 12), Game1.textColor);
-        IClickableMenu.drawTextureBox(b, this.buildBounds.X, this.buildBounds.Y, this.buildBounds.Width, this.buildBounds.Height, Color.White);
-        b.DrawString(Game1.dialogueFont, "Build Cafe", new Vector2(this.buildBounds.X + 18, this.buildBounds.Y + 12), Game1.textColor);
-        b.DrawString(Game1.smallFont, "The placeholder Cafe uses the vanilla Shed exterior and interior.", new Vector2(this.xPositionOnScreen + 52, this.yPositionOnScreen + 300), Game1.textColor);
-        b.DrawString(Game1.smallFont, "Building cost: free. Robin's vanilla building prices are unchanged.", new Vector2(this.xPositionOnScreen + 52, this.yPositionOnScreen + 322), Game1.textColor);
+
+        string title = "Cafe Settings";
+        float titleWidth = Game1.dialogueFont.MeasureString(title).X;
+        b.DrawString(
+            Game1.dialogueFont,
+            title,
+            new Vector2(this.xPositionOnScreen + (this.width - titleWidth) / 2f, this.titleTop),
+            Game1.textColor
+        );
+
+        DrawWrappedLines(b, this.descriptionLines, this.textLeft, this.descriptionTop, Game1.smallFont);
+
+        IClickableMenu.drawTextureBox(b, this.toggleButton.bounds.X, this.toggleButton.bounds.Y, this.toggleButton.bounds.Width, this.toggleButton.bounds.Height, Color.White);
+        string toggleLabel = "Saloon Compatibility: " + (this.mod.CafeModeEnabled ? "ON" : "OFF");
+        float toggleWidth = Game1.smallFont.MeasureString(toggleLabel).X;
+        b.DrawString(
+            Game1.smallFont,
+            toggleLabel,
+            new Vector2(this.toggleButton.bounds.Center.X - toggleWidth / 2f, this.toggleButton.bounds.Y + (ButtonHeight - Game1.smallFont.LineSpacing) / 2f),
+            Game1.textColor
+        );
+
+        IClickableMenu.drawTextureBox(b, this.buildButton.bounds.X, this.buildButton.bounds.Y, this.buildButton.bounds.Width, this.buildButton.bounds.Height, Color.White);
+        string buildLabel = "Build Cafe";
+        float buildWidth = Game1.smallFont.MeasureString(buildLabel).X;
+        b.DrawString(
+            Game1.smallFont,
+            buildLabel,
+            new Vector2(this.buildButton.bounds.Center.X - buildWidth / 2f, this.buildButton.bounds.Y + (ButtonHeight - Game1.smallFont.LineSpacing) / 2f),
+            Game1.textColor
+        );
+
+        DrawWrappedLines(b, this.footerLines, this.textLeft, this.footerTop, Game1.smallFont);
+
+        base.draw(b);
         this.drawMouse(b);
     }
 }
