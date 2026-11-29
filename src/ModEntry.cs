@@ -108,7 +108,7 @@ internal sealed partial class ModEntry : Mod
         });
     }
 
-    internal void BeginCafePlacement(CafePlacementMenu menu, CafeAccessMenu parent, string returnLocation, int returnX, int returnY)
+    internal void BeginCafePlacement(CarpenterMenu menu, CafeAccessMenu parent, string returnLocation, int returnX, int returnY)
     {
         this.pendingCafeParent = parent;
         this.pendingCafeReturnLocation = returnLocation;
