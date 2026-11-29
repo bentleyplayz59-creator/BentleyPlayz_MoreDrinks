@@ -18,12 +18,10 @@ internal sealed partial class ModEntry : Mod
     private string diagnosticPath = "";
     private string lastSmapiLog = "";
     private bool warnedAboutSmapiLog;
-    private CarpenterMenu? pendingCafeCarpenterMenu;
     private CafeAccessMenu? pendingCafeParent;
     private string pendingCafeReturnLocation = "";
     private int pendingCafeReturnX;
     private int pendingCafeReturnY;
-    private int pendingCafeBuildingCount;
 
     public override void Entry(IModHelper helper)
     {
@@ -78,10 +76,6 @@ internal sealed partial class ModEntry : Mod
 
     private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
     {
-        // Detect the exact tick the Cafe is added to the farm and close the custom
-        // CarpenterMenu before vanilla can start its delayed Robin/ScienceHouse return.
-        this.CheckCafePlacementCompletion();
-
         // The Options page is created dynamically by the game, so inject our entry while it is open.
         this.InjectCafeOptionsButton();
 
@@ -111,48 +105,13 @@ internal sealed partial class ModEntry : Mod
         });
     }
 
-    private int CountCafeBuildings()
+    internal void BeginCafePlacement(CafePlacementMenu menu, CafeAccessMenu parent, string returnLocation, int returnX, int returnY)
     {
-        int count = 0;
-        foreach (var building in Game1.getFarm().buildings)
-        {
-            if (building.buildingType.Value == CafeBuildingId)
-                count++;
-        }
-        return count;
-    }
-
-    internal void BeginCafePlacement(CarpenterMenu menu, CafeAccessMenu parent, string returnLocation, int returnX, int returnY)
-    {
-        this.pendingCafeCarpenterMenu = menu;
         this.pendingCafeParent = parent;
         this.pendingCafeReturnLocation = returnLocation;
         this.pendingCafeReturnX = returnX;
         this.pendingCafeReturnY = returnY;
-        this.pendingCafeBuildingCount = this.CountCafeBuildings();
         menu.exitFunction = this.RestoreAfterCafeCarpenterMenu;
-    }
-
-    private void CheckCafePlacementCompletion()
-    {
-        if (this.pendingCafeCarpenterMenu is null || !Context.IsWorldReady)
-            return;
-
-        int currentCount = Game1.getFarm().buildings.Count(p => p.buildingType.Value == CafeBuildingId);
-        if (currentCount <= this.pendingCafeBuildingCount)
-            return;
-
-        // The new building is already on the farm. Exit the custom CarpenterMenu now,
-        // before its delayed vanilla return-to-Robin LocationRequest can run.
-        CarpenterMenu? menu = this.pendingCafeCarpenterMenu;
-        if (Game1.activeClickableMenu is CarpenterMenu active && ReferenceEquals(active, menu))
-            active.exitThisMenu();
-        else
-            menu.exitThisMenu();
-
-        // exitThisMenu normally invokes exitFunction; use the fallback only if it didn't.
-        if (this.pendingCafeCarpenterMenu is not null)
-            this.RestoreAfterCafeCarpenterMenu();
     }
 
     private void RestoreAfterCafeCarpenterMenu()
@@ -162,12 +121,19 @@ internal sealed partial class ModEntry : Mod
         int tileY = this.pendingCafeReturnY;
         CafeAccessMenu? parent = this.pendingCafeParent;
 
-        this.pendingCafeCarpenterMenu = null;
         this.pendingCafeParent = null;
         this.pendingCafeReturnLocation = "";
 
         if (!string.IsNullOrEmpty(location))
             Game1.warpFarmer(location, tileX, tileY, false);
+
+        // Restore the farm-placement presentation state normally reset by Robin's callback.
+        Game1.displayHUD = true;
+        Game1.player.viewingLocation.Value = null;
+        Game1.viewportFreeze = false;
+        Game1.displayFarmer = true;
+        Game1.player.forceCanMove();
+        Game1.globalFadeToClear();
         Game1.activeClickableMenu = parent;
     }
 

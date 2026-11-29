@@ -220,16 +220,16 @@ for _change in content["Changes"]:
         or _target.startswith("Maps/Town")):
         _change["When"] = dict(_SALOON_MODE)
 
-# Register a Robin-built, free placeholder café using the vanilla Shed interior.
+# Register a Robin-built, free placeholder cafe using the vanilla Shed interior.
 # This is a new building entry; it does not alter vanilla Shed costs or blueprints.
 content["Changes"].append({
-    "LogName": "Register the More Drinks Café building",
+    "LogName": "Register the More Drinks Cafe building",
     "Action": "EditData",
     "Target": "Data/Buildings",
     "Entries": {
         "BentleyPlayz_MoreDrinks_Cafe": {
-            "Name": "More Drinks Café",
-            "Description": "A cozy café run by Gideon.",
+            "Name": "More Drinks Cafe",
+            "Description": "A cozy cafe run by Gideon.",
             "Texture": "Buildings/Shed",
             "Builder": "Robin",
             "BuildCost": 0,
@@ -258,7 +258,7 @@ assert "speak Gideon " not in _intro and "faceDirection Gideon " not in _intro, 
 manifest = {
  "Name":"BentleyPlayz More Drinks - Content",
  "Author":"BentleyPlayz","Version":"1.0.1",
- "Description":"Content Patcher content for 50 coffees, 50 teas, the café building, and optional Saloon integration.",
+ "Description":"Content Patcher content for 50 coffees, 50 teas, the cafe building, and optional Saloon integration.",
  "UniqueID":"BentleyPlayz.MoreDrinks.Content",
  "Dependencies":[{"UniqueID":"BentleyPlayz.MoreDrinks","IsRequired":True}],
  "ContentPackFor":{"UniqueID":"Pathoschild.ContentPatcher","MinimumVersion":"2.9.0"}

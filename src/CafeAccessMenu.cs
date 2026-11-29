@@ -107,14 +107,14 @@ internal sealed partial class ModEntry
         int returnTileX = (int)(Game1.player.Position.X / 64f);
         int returnTileY = (int)(Game1.player.Position.Y / 64f);
 
-        var menu = new CarpenterMenu(Game1.builder_robin, Game1.getFarm());
+        var menu = new CafePlacementMenu(Game1.builder_robin, Game1.getFarm());
         var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
-        var blueprintsField = menu.GetType().GetField("blueprints", flags);
-        var blueprintIndexField = menu.GetType().GetField("currentBlueprintIndex", flags);
+        var blueprintsField = typeof(CarpenterMenu).GetField("blueprints", flags);
+        var blueprintIndexField = typeof(CarpenterMenu).GetField("currentBlueprintIndex", flags);
         var blueprints = blueprintsField?.GetValue(menu) as System.Collections.IList;
         if (blueprints is null || blueprintIndexField is null)
         {
-            this.Monitor.Log("The game's CarpenterMenu blueprint fields weren't found; cannot preselect the Café safely.", LogLevel.Error);
+            this.Monitor.Log("The game's CarpenterMenu blueprint fields weren't found; cannot preselect the Cafe safely.", LogLevel.Error);
             return;
         }
 
@@ -135,19 +135,16 @@ internal sealed partial class ModEntry
 
         if (cafeIndex < 0)
         {
-            this.Monitor.Log("The Café blueprint wasn't registered in Robin's CarpenterMenu. Check Content Patcher's Data/Buildings load.", LogLevel.Error);
+            this.Monitor.Log("The Cafe blueprint wasn't registered in Robin's CarpenterMenu. Check Content Patcher's Data/Buildings load.", LogLevel.Error);
             return;
         }
 
         blueprintIndexField.SetValue(menu, cafeIndex);
-        menu.GetType().GetMethod("setNewActiveBlueprint", flags)?.Invoke(menu, null);
-        // Track the newly placed Cafe and close this menu on the placement tick,
-        // before vanilla starts its delayed return-to-Robin transition.
+        typeof(CarpenterMenu).GetMethod("setNewActiveBlueprint", flags)?.Invoke(menu, null);
+        // The custom menu owns the placement click, so vanilla never queues its delayed return-to-Robin callback.
         this.BeginCafePlacement(menu, parent, returnLocation, returnTileX, returnTileY);
 
-        // Keep the normal CarpenterMenu visible with the Café blueprint selected.
-        // The player starts placement using Robin's standard Build button, preserving
-        // the game's normal fade/warp/placement lifecycle.
+        // Keep the familiar CarpenterMenu UI and blueprint selection, with custom placement completion.
         Game1.activeClickableMenu = menu;
     }
 }
