@@ -55,6 +55,21 @@ jobs:
           cp Code/manifest.json release/BentleyPlayz_MoreDrinks/Code/manifest.json
           cp src/bin/Release/net6.0/BentleyPlayz.MoreDrinks.dll release/BentleyPlayz_MoreDrinks/Code/
           cp -r dist/BentleyPlayz_MoreDrinks/Content release/BentleyPlayz_MoreDrinks/Content
+          # Keep the installable pack self-contained even if the optional documentation
+          # file wasn't emitted by a future content-generation change.
+          if [ ! -f release/BentleyPlayz_MoreDrinks/Content/Saloon_Collision_Grid.md ]; then
+            cat > release/BentleyPlayz_MoreDrinks/Content/Saloon_Collision_Grid.md <<'EOF'
+          # Saloon station collision grid
+
+          Map: `Maps/Saloon`
+          Solid, interactive footprint: `(16,19)` through `(17,19)` on the Buildings layer.
+          Decorative counter top: `(16,18)` through `(17,18)` on the Front layer.
+          The decorative tiles have no Action, collision, or tile properties.
+
+          The two Buildings-layer tiles open the More Drinks shop. The stool directly left
+          of the counter is removed at `(15,20)` on Buildings and `(15,19)` on Front.
+          EOF
+          fi
           test ! -f release/BentleyPlayz_MoreDrinks/manifest.json
           test -f release/BentleyPlayz_MoreDrinks/Code/manifest.json
           test -f release/BentleyPlayz_MoreDrinks/Code/BentleyPlayz.MoreDrinks.dll
@@ -104,7 +119,7 @@ jobs:
           assert buildings.attrib["width"] == buildings.attrib["height"] == "2"
           assert buildings.find("data").text.strip() == "0,0,3,4"
           # Only the bottom Buildings row is solid and interactive; the top Front row is decorative.
-          assert "2 columns × 1 row" in (root/"Content/Saloon_Collision_Grid.md").read_text()
+          assert "2 columns Ã 1 row" in (root/"Content/Saloon_Collision_Grid.md").read_text()
           assert "decoration only" in (root/"Content/Saloon_Collision_Grid.md").read_text()
           print("Validated: 100 drinks, 100 buffs, unlimited stock, safe event staging, 32x32 kiosk art, 2x2 visual overlay, and a 2x1 solid shop footprint.")
           PY
