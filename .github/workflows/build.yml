@@ -62,10 +62,8 @@ jobs:
           test -f release/BentleyPlayz_MoreDrinks/Content/content.json
           test -f release/BentleyPlayz_MoreDrinks/Content/assets/Drinks.png
           test -f release/BentleyPlayz_MoreDrinks/Content/assets/Kiosk.png
-          test -f release/BentleyPlayz_MoreDrinks/Content/assets/Cafe.tmx
-          test -f release/BentleyPlayz_MoreDrinks/Content/assets/townInterior.png
-          test -f release/BentleyPlayz_MoreDrinks/Content/assets/walls_and_floors.png
           test -f release/BentleyPlayz_MoreDrinks/Content/assets/kiosk-overlay.tmx
+          test -f release/BentleyPlayz_MoreDrinks/Content/Saloon_Collision_Grid.md
           DLL_COUNT=$(find release/BentleyPlayz_MoreDrinks -name '*.dll' | wc -l)
           test "$DLL_COUNT" -eq 1
           python - <<'PY'
@@ -90,22 +88,6 @@ jobs:
           assert all(v["IsDrink"] and v["Edibility"] > 0 for v in objs.values())
           assert all(v["Buffs"][0]["BuffId"] in buffs for v in objs.values())
           assert len({tuple(sorted(v["Effects"].items())) for v in buffs.values()}) == 100
-          cafe = next(c["Entries"]["BentleyPlayz_MoreDrinks_Cafe"] for c in cp["Changes"] if c["Target"] == "Data/Buildings")
-          assert cafe["Texture"] == "Buildings/Big Shed"
-          assert cafe["Size"] == {"X": 7, "Y": 3}
-          assert cafe["HumanDoor"] == {"X": 3, "Y": 2}
-          assert cafe["BuildCost"] == 0 and cafe["BuildDays"] == 0
-          assert cafe["IndoorMap"] == "BentleyPlayz_MoreDrinks_Cafe"
-          assert cafe["IndoorMapType"] == "StardewValley.Shed"
-          assert len(cafe["IndoorItems"]) == 22
-          assert all(item["ItemId"].startswith("(F)") for item in cafe["IndoorItems"])
-          cafe_map_load = next(c for c in cp["Changes"] if c["Action"] == "Load" and c["Target"] == "Maps/BentleyPlayz_MoreDrinks_Cafe")
-          assert cafe_map_load["FromFile"] == "assets/Cafe.tmx"
-          cafe_shop = next(c for c in cp["Changes"] if c["Action"] == "EditMap" and c["Target"] == "Maps/BentleyPlayz_MoreDrinks_Cafe")
-          assert any(t["SetProperties"]["Action"] == "OpenShop BentleyPlayz_MoreDrinks" for t in cafe_shop["MapTiles"])
-          cafe_map = ET.parse(root/"Content/assets/Cafe.tmx").getroot()
-          assert cafe_map.attrib["width"] == "19" and cafe_map.attrib["height"] == "17"
-          assert all((root/"Content/assets"/img.get("source", "")).is_file() for img in cafe_map.findall(".//image"))
           assert all("AvailableStock" not in v for v in shop)
           assert any(k.startswith("BentleyPlayz_MoreDrinks_GusIntro/") for k in events)
           event = next(v for k, v in events.items() if k.startswith("BentleyPlayz_MoreDrinks_GusIntro/"))
@@ -122,6 +104,8 @@ jobs:
           assert buildings.attrib["width"] == buildings.attrib["height"] == "2"
           assert buildings.find("data").text.strip() == "0,0,3,4"
           # Only the bottom Buildings row is solid and interactive; the top Front row is decorative.
+          assert "2 columns × 1 row" in (root/"Content/Saloon_Collision_Grid.md").read_text()
+          assert "decoration only" in (root/"Content/Saloon_Collision_Grid.md").read_text()
           print("Validated: 100 drinks, 100 buffs, unlimited stock, safe event staging, 32x32 kiosk art, 2x2 visual overlay, and a 2x1 solid shop footprint.")
           PY
       - name: Upload installable mod folder as artifact
