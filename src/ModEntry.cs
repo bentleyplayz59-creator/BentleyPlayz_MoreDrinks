@@ -7,6 +7,7 @@ using StardewValley.Menus;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
 using StardewValley;
+using HarmonyLib;
 
 namespace BentleyPlayz.MoreDrinks;
 
@@ -25,6 +26,10 @@ internal sealed partial class ModEntry : Mod
 
         AppDomain.CurrentDomain.UnhandledException += this.OnUnhandledException;
         TaskScheduler.UnobservedTaskException += this.OnUnobservedTaskException;
+
+        var harmony = new Harmony(this.ModManifest.UniqueID);
+        CarpenterMenuReturnPatch.Initialize(this.Monitor);
+        CarpenterMenuReturnPatch.Apply(harmony);
 
         helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
         helper.Events.GameLoop.SaveLoaded += this.OnSaveLoaded;
