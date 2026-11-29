@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using StardewModdingAPI;
 using System.Linq;
 using Microsoft.Xna.Framework;
@@ -37,14 +36,14 @@ internal sealed partial class ModEntry
 
     private void LoadCafeMode()
     {
-        this.cafeCompatibilityMode = this.Helper.Data.ReadSaveData<bool>(CafeModeKey);
+        this.cafeCompatibilityMode = string.Equals(this.Helper.Data.ReadSaveData<string>(CafeModeKey), "true", StringComparison.OrdinalIgnoreCase);
         this.Monitor.Log($"Café compatibility mode: {(this.cafeCompatibilityMode ? "ON" : "OFF")}.", LogLevel.Info);
     }
 
     internal void SetCafeMode(bool enabled)
     {
         this.cafeCompatibilityMode = enabled;
-        this.Helper.Data.WriteSaveData(CafeModeKey, enabled);
+        this.Helper.Data.WriteSaveData(CafeModeKey, enabled ? "true" : "false");
         this.Helper.GameContent.InvalidateCache("Data/Buildings");
         this.Helper.GameContent.InvalidateCache("Maps/Saloon");
         this.Helper.GameContent.InvalidateCache("Maps/Town");
@@ -104,7 +103,7 @@ internal sealed partial class ModEntry
         }
 
         menu.SetNewActiveBlueprint(blueprint);
-        menu.exitFunction = _ => Game1.activeClickableMenu = parent;
+        menu.exitFunction = () => Game1.activeClickableMenu = parent;
         menu.setUpForBuildingPlacement();
         Game1.activeClickableMenu = menu;
     }
