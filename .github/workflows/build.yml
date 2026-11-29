@@ -43,7 +43,11 @@ jobs:
       - name: Install Pillow and generate Content Patcher content
         run: |
           python -m pip install --upgrade pip pillow
-          python tools/build_pack.py
+          python tools/build_pack.py > build_pack.log 2>&1 || {
+            cat build_pack.log
+            while IFS= read -r line; do echo "::error::$line"; done < build_pack.log
+            false
+          }
 
       - name: Assemble one combined mod folder
         run: |
