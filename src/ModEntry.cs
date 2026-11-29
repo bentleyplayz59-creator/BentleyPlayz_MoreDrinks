@@ -26,6 +26,7 @@ internal sealed partial class ModEntry : Mod
     public override void Entry(IModHelper helper)
     {
         this.diagnosticPath = Path.Combine(helper.DirectoryPath, "diagnostics.log");
+        CafeFurnitureProtection.Apply(this.ModManifest.UniqueID, this.Monitor);
 
         AppDomain.CurrentDomain.UnhandledException += this.OnUnhandledException;
         TaskScheduler.UnobservedTaskException += this.OnUnobservedTaskException;
