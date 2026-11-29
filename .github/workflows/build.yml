@@ -49,6 +49,9 @@ jobs:
             false
           }
 
+      - name: Redesign cafe exterior with vanilla Stardrop Saloon sign style
+        run: python tools/redesign_exterior.py
+
       - name: Assemble installable SMAPI mod and Content Patcher pack
         run: |
           mkdir -p release/BentleyPlayz_MoreDrinks release/BentleyPlayz_MoreDrinks_Content
