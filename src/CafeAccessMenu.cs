@@ -23,6 +23,10 @@ internal sealed partial class ModEntry
     private const string CafeModeKey = "CafeCompatibilityMode";
     private bool cafeCompatibilityMode = true;
     private NPC? cachedGideon;
+    // Tile Gideon stands on inside the Cafe: directly behind the service counter (counter top row
+    // is y6). Must match GIDEON_TILE in tools/build_cafe_interior.py, which validates it.
+    private const int CafeGideonTileX = 9;
+    private const int CafeGideonTileY = 5;
     private readonly HashSet<OptionsPage> cafeButtonPages = new();
 
     private void RegisterCafeModeToken()
@@ -150,9 +154,17 @@ internal sealed partial class ModEntry
         }
 
         gideon.DefaultMap = indoors.NameOrUniqueName;
-        gideon.DefaultPosition = new Vector2(9 * 64, 4 * 64);
+        gideon.DefaultPosition = new Vector2(CafeGideonTileX * 64, CafeGideonTileY * 64);
         if (!indoors.characters.Contains(gideon))
-            Game1.warpCharacter(gideon, indoors.NameOrUniqueName, new Vector2(9, 4));
+        {
+            Game1.warpCharacter(gideon, indoors.NameOrUniqueName, new Vector2(CafeGideonTileX, CafeGideonTileY));
+        }
+        else if ((int)(gideon.Position.X / 64f) != CafeGideonTileX || (int)(gideon.Position.Y / 64f) != CafeGideonTileY)
+        {
+            // Existing saves already have him inside the Cafe at the old tile; nudge him to the new one.
+            gideon.Position = new Vector2(CafeGideonTileX * 64, CafeGideonTileY * 64);
+            gideon.faceDirection(2);
+        }
     }
 
     internal bool CafeExists()
