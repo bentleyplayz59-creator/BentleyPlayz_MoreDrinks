@@ -9,6 +9,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <EnableModDeploy>false</EnableModDeploy>
     <EnableModZip>false</EnableModZip>
+    <EnableHarmony>true</EnableHarmony>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Pathoschild.Stardew.ModBuildConfig" Version="4.3.2" />
