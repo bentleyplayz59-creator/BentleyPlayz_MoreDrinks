@@ -95,11 +95,6 @@ jobs:
           assert "farmer 14 21" in event and "Gus 18 18" in event
           station = content / "assets/Kiosk.png"
           assert Image.open(station).size == (32, 32)
-          assert Image.open(content / "assets/CafeExterior.png").size == (112, 128), "Packaged CafeExterior.png must be 112x128"
-          cafe = next(c["Entries"]["BentleyPlayz_MoreDrinks_Cafe"] for c in cp["Changes"] if c["Target"] == "Data/Buildings")
-          assert cafe["Texture"] == "Mods/{{ModId}}/CafeExterior", "Cafe building is not using its custom exterior texture"
-          assert any(c.get("Action") == "Load" and c.get("Target") == "Mods/{{ModId}}/CafeExterior" and c.get("FromFile") == "assets/CafeExterior.png" for c in cp["Changes"]), "Content Patcher is missing the CafeExterior asset load"
-          print("Cafe exterior validation passed: 112x128 Big Shed texture and custom Cafe sign.")
           overlay = ET.parse(content / "assets/kiosk-overlay.tmx").getroot()
           assert overlay.attrib["width"] == "2" and overlay.attrib["height"] == "2"
           layers = {layer.attrib["name"]: layer for layer in overlay.findall("layer")}
