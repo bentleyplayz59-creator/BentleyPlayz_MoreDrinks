@@ -18,19 +18,23 @@ internal sealed partial class ModEntry
     private static readonly CafeFurniturePlacement[] CafeFurnitureLayout =
     {
         new("left-table", "(F)1134", 4, 10, 0),       // Pub Table
-        new("left-chair-a", "(F)12", 4, 11, 2),       // Red Diner Chair
+        new("left-chair-a", "(F)12", 4, 11, 2),       // Red Diner Chair — south side
         new("left-chair-b", "(F)12", 5, 11, 2),
+        new("left-chair-c", "(F)12", 4, 9, 0),        // north side
+        new("left-chair-d", "(F)12", 5, 9, 0),
         new("left-stool", "(F)94", 3, 10, 0),         // Green Stool
 
         new("right-table", "(F)1134", 12, 10, 0),
         new("right-chair-a", "(F)12", 12, 11, 2),
         new("right-chair-b", "(F)12", 13, 11, 2),
+        new("right-chair-c", "(F)12", 12, 9, 0),
+        new("right-chair-d", "(F)12", 13, 9, 0),
         new("right-stool", "(F)94", 14, 10, 0),
 
         new("left-palm", "(F)1294", 1, 12, 0),        // Indoor Palm
-        new("right-palm", "(F)1294", 16, 12, 0),
+        new("right-palm", "(F)1294", 17, 12, 0),      // mirrored across room center
         new("left-plant", "(F)1376", 2, 14, 0),       // House Plant
-        new("right-plant", "(F)1376", 15, 14, 0)
+        new("right-plant", "(F)1376", 16, 14, 0)
     };
 
     private sealed record CafeFurniturePlacement(string Key, string QualifiedItemId, int X, int Y, int Rotation);
