@@ -34,6 +34,7 @@ internal sealed partial class ModEntry : Mod
         helper.Events.GameLoop.SaveLoaded += this.OnSaveLoaded;
         helper.Events.GameLoop.ReturnedToTitle += this.OnReturnedToTitle;
         helper.Events.GameLoop.UpdateTicked += this.OnUpdateTicked;
+        helper.Events.GameLoop.TimeChanged += this.OnCafeModeTimeChanged;
 
         this.WriteDiagnostic("INFO", "========== BentleyPlayz More Drinks diagnostic session started ==========");
         this.WriteDiagnostic("INFO", $"Mod version: {this.ModManifest.Version}");

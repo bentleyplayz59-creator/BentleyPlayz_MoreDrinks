@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using StardewModdingAPI;
+using StardewModdingAPI.Events;
 using StardewValley;
 using StardewValley.Buildings;
 using StardewValley.Menus;
@@ -43,38 +44,21 @@ internal sealed partial class ModEntry
         string? savedMode = this.Helper.Data.ReadSaveData<string>(CafeModeKey);
         this.cafeCompatibilityMode = !string.Equals(savedMode, "false", StringComparison.OrdinalIgnoreCase);
         this.Monitor.Log($"Cafe compatibility mode: {(this.cafeCompatibilityMode ? "ON" : "OFF")}.", LogLevel.Info);
-        // Content Patcher may have read the token before the saved value was loaded.
-        this.RefreshContentPatcherContext();
+        // Content Patcher refreshes this token on its configured context update.
+        // The generated map/shop patches use OnLocationChange and OnTimeChange.
     }
 
     // Content Patcher only re-reads mod-provided tokens during its own context updates
     // (day start, location/time change). Without this, a toggle leaves its patches evaluated
     // against the OLD value, so the Saloon map is rebuilt with the stale counter overlay.
-    private void RefreshContentPatcherContext()
-    {
-        try
-        {
-            bool triggered = this.Helper.ConsoleCommands.Trigger("patch", new[] { "update" });
-            this.Monitor.Log(triggered
-                ? "Asked Content Patcher to refresh its context after the Cafe mode change."
-                : "Content Patcher 'patch update' command was unavailable.", triggered ? LogLevel.Debug : LogLevel.Warn);
-        }
-        catch (Exception ex)
-        {
-            this.Monitor.Log($"Could not ask Content Patcher to refresh its context: {ex.Message}", LogLevel.Warn);
-        }
-    }
-
     internal void SetCafeMode(bool enabled)
     {
         this.cafeCompatibilityMode = enabled;
         this.Helper.Data.WriteSaveData(CafeModeKey, enabled ? "true" : "false");
 
-        // 1. Make Content Patcher re-evaluate every CafeMode condition NOW, so the Saloon
-        //    counter overlay, Data/Shops entry, events and dialogue match the new value.
-        this.RefreshContentPatcherContext();
-
-        // 2. Drop anything already cached from the old value.
+        // Content Patcher has no public API for forcing a context update. The generated
+        // map/shop patches update on the next location or time change; don't reload a map
+        // against the stale token value.
         this.Helper.GameContent.InvalidateCache("Data/Buildings");
         this.Helper.GameContent.InvalidateCache("Data/Shops");
         this.Helper.GameContent.InvalidateCache("Maps/Saloon");
@@ -85,28 +69,44 @@ internal sealed partial class ModEntry
         this.Helper.GameContent.InvalidateCache("Maps/Town_winter");
         this.Helper.GameContent.InvalidateCache("Data/Events/Saloon");
 
-        // 3. Rebuild the active map a few ticks later, after Content Patcher has applied
-        //    its updated edits, so already-applied tiles and properties are replaced.
+        this.cafeMapRefreshPending = true;
+        Game1.addHUDMessage(new HUDMessage(
+            "Cafe mode saved. Saloon updates automatically on the next time or location change.",
+            2));
+
+        this.Monitor.Log($"Cafe compatibility mode changed to {(enabled ? "ON" : "OFF")}.", LogLevel.Info);
+        this.ApplyGideonLocation();
+    }
+
+    private bool cafeMapRefreshPending;
+
+    private void OnCafeModeTimeChanged(object? sender, TimeChangedEventArgs e)
+    {
+        if (!this.cafeMapRefreshPending)
+            return;
+
+        this.cafeMapRefreshPending = false;
         int ticksLeft = 4;
-        void ReloadWhenReady(object? sender, StardewModdingAPI.Events.UpdateTickedEventArgs e)
+        void ReloadAfterContentPatcher(object? tickSender, UpdateTickedEventArgs tickArgs)
         {
             if (--ticksLeft > 0)
                 return;
-            this.Helper.Events.GameLoop.UpdateTicked -= ReloadWhenReady;
+
+            this.Helper.Events.GameLoop.UpdateTicked -= ReloadAfterContentPatcher;
             GameLocation? currentLocation = Game1.currentLocation;
             if (currentLocation is not null
                 && (currentLocation.NameOrUniqueName == "Saloon" || currentLocation.NameOrUniqueName == "Town"))
             {
                 currentLocation.reloadMap();
+                Game1.addHUDMessage(new HUDMessage(
+                    this.cafeCompatibilityMode
+                        ? "Vanilla Saloon restored."
+                        : "More Drinks counter restored in the Saloon.",
+                    2));
             }
-            Game1.addHUDMessage(new HUDMessage(
-                enabled ? "Saloon Compatibility ON: vanilla Saloon restored." : "Saloon Compatibility OFF: drinks counter returns to the Saloon.",
-                2));
         }
-        this.Helper.Events.GameLoop.UpdateTicked += ReloadWhenReady;
 
-        this.Monitor.Log($"Cafe compatibility mode changed to {(enabled ? "ON" : "OFF")}.", LogLevel.Info);
-        this.ApplyGideonLocation();
+        this.Helper.Events.GameLoop.UpdateTicked += ReloadAfterContentPatcher;
     }
 
     private void InjectCafeOptionsButton()
@@ -228,10 +228,10 @@ internal sealed partial class ModEntry
 
 internal sealed class CafeAccessMenu : IClickableMenu
 {
-    private const int HorizontalPadding = 60;
-    private const int ButtonHeight = 58;
-    private const string Description = "ON restores the vanilla Saloon and moves Gideon into your built Cafe. OFF keeps the existing Saloon integration.";
-    private const string Footer = "The Cafe uses the vanilla Big Shed exterior and a furnished private interior with its own drink counter. Building cost: free and construction is instant; vanilla building prices are unchanged.";
+    private int horizontalPadding = 24;
+    private const int ButtonHeight = 46;
+    private const string Description = "ON restores the vanilla Saloon and moves Gideon into your built Cafe. OFF keeps the drinks counter in the Saloon.";
+    private const string Footer = "Cafe: free, instant construction; vanilla building prices are unchanged.";
 
     private readonly ModEntry mod;
     private readonly ClickableComponent toggleButton;
@@ -271,26 +271,27 @@ internal sealed class CafeAccessMenu : IClickableMenu
 
     private void LayoutMenu()
     {
-        int availableWidth = Math.Max(240, Game1.uiViewport.Width - 64);
+        int availableWidth = Math.Max(240, Game1.uiViewport.Width - 40);
         this.width = Math.Min(1000, availableWidth);
-        this.textWidth = Math.Max(120, this.width - HorizontalPadding * 2);
-        this.textLeft = this.xPositionOnScreen + HorizontalPadding;
+        this.horizontalPadding = Math.Clamp(this.width / 16, 16, 48);
+        this.textWidth = Math.Max(160, this.width - this.horizontalPadding * 2);
+        this.textLeft = this.xPositionOnScreen + this.horizontalPadding;
 
         this.descriptionLines = Game1.parseText(Description, Game1.smallFont, this.textWidth)
-            .Split(new[] { '\n' }, StringSplitOptions.None);
+            .Split(new[] { '\\n' }, StringSplitOptions.None);
         this.footerLines = Game1.parseText(Footer, Game1.smallFont, this.textWidth)
-            .Split(new[] { '\n' }, StringSplitOptions.None);
+            .Split(new[] { '\\n' }, StringSplitOptions.None);
 
         int titleHeight = (int)Math.Ceiling(Game1.dialogueFont.MeasureString("Cafe Settings").Y);
         int descriptionHeight = this.descriptionLines.Length * Game1.smallFont.LineSpacing;
         int footerHeight = this.footerLines.Length * Game1.smallFont.LineSpacing;
 
-        const int topPadding = 52;
-        const int bottomPadding = 52;
-        const int titleGap = 12;
-        const int descriptionGap = 16;
-        const int buttonGap = 14;
-        const int footerGap = 18;
+        const int topPadding = 20;
+        const int bottomPadding = 20;
+        const int titleGap = 8;
+        const int descriptionGap = 10;
+        const int buttonGap = 8;
+        const int footerGap = 10;
 
         int requiredHeight = topPadding + titleHeight + titleGap
             + descriptionHeight + descriptionGap
@@ -298,13 +299,13 @@ internal sealed class CafeAccessMenu : IClickableMenu
             + ButtonHeight + footerGap
             + footerHeight + bottomPadding;
 
-        int maxHeight = Math.Max(260, Game1.uiViewport.Height - 48);
+        int maxHeight = Math.Max(240, Game1.uiViewport.Height - 24);
         this.height = Math.Min(requiredHeight, maxHeight);
 
         Vector2 position = Utility.getTopLeftPositionForCenteringOnScreen(this.width, this.height);
         this.xPositionOnScreen = (int)position.X;
         this.yPositionOnScreen = (int)position.Y;
-        this.textLeft = this.xPositionOnScreen + HorizontalPadding;
+        this.textLeft = this.xPositionOnScreen + this.horizontalPadding;
 
         int y = this.yPositionOnScreen + topPadding;
         this.titleTop = y;
@@ -312,7 +313,7 @@ internal sealed class CafeAccessMenu : IClickableMenu
         this.descriptionTop = y;
         y += descriptionHeight + descriptionGap;
 
-        int buttonWidth = Math.Max(120, this.width - HorizontalPadding * 2);
+        int buttonWidth = Math.Max(160, this.width - this.horizontalPadding * 2);
         this.toggleButton.bounds = new Rectangle(this.xPositionOnScreen + (this.width - buttonWidth) / 2, y, buttonWidth, ButtonHeight);
         y += ButtonHeight + buttonGap;
         this.buildButton.bounds = new Rectangle(this.xPositionOnScreen + (this.width - buttonWidth) / 2, y, buttonWidth, ButtonHeight);

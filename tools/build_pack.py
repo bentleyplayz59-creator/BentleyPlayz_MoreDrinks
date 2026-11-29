@@ -250,6 +250,8 @@ for _change in content["Changes"]:
         or _target == "Maps/Saloon"
         or _target.startswith("Maps/Town")):
         _change["When"] = dict(_SALOON_MODE)
+        if (_target == "Data/Shops" or _target == "Maps/Saloon" or _target.startswith("Maps/Town")):
+            _change["Update"] = "OnLocationChange, OnTimeChange"
 
 # Prevent the Saloon compatibility switch from silently regressing again.
 _salon_changes = [
@@ -270,6 +272,14 @@ assert any(
 assert all(change.get("When") == _SALOON_MODE for change in _salon_changes), (
     "Every Saloon integration patch must require CafeMode=false (Gideon stays at the Saloon)"
 )
+
+assert all(
+    change.get("Update") == "OnLocationChange, OnTimeChange"
+    for change in _salon_changes
+    if (change.get("Target") == "Data/Shops"
+        or change.get("Target") == "Maps/Saloon"
+        or change.get("Target", "").startswith("Maps/Town"))
+), "Saloon map and shop patches must refresh when the player changes location or in-game time"
 assert any(
     change.get("Target") == "Maps/Saloon"
     and change.get("FromFile") == "assets/kiosk-overlay.tmx"
