@@ -158,7 +158,7 @@ internal sealed class CafeAccessMenu : IClickableMenu
     private const int HorizontalPadding = 48;
     private const int ButtonHeight = 58;
     private const string Description = "ON restores the vanilla Saloon and moves Gideon into your built Cafe. OFF keeps the existing Saloon integration.";
-    private const string Footer = "The placeholder Cafe uses the vanilla Shed exterior and interior. Building cost: free; Robin's vanilla building prices are unchanged.";
+    private const string Footer = "The Cafe uses the vanilla Big Shed exterior and larger Shed2 interior, customized as a coffee and tea shop. Building cost: free; Robin's vanilla building prices are unchanged.";
 
     private readonly ModEntry mod;
     private readonly ClickableComponent toggleButton;

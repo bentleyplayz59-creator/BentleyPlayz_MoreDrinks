@@ -248,28 +248,30 @@ assert any(
     for change in _salon_changes
 ), "The always-accessible Saloon entrance patch is missing from compatibility mode"
 
-# Register a Robin-built, free placeholder cafe using the vanilla Shed interior.
-# This is a new building entry; it does not alter vanilla Shed costs or blueprints.
+# Register a Robin-built, free Big Shed cafe. This uses the vanilla Big Shed
+# exterior and its larger Shed2 interior without modifying vanilla building costs.
 content["Changes"].append({
-    "LogName": "Register the More Drinks Cafe building",
+    "LogName": "Register the More Drinks Coffee and Tea Cafe",
     "Action": "EditData",
     "Target": "Data/Buildings",
     "Entries": {
         "BentleyPlayz_MoreDrinks_Cafe": {
-            "Name": "More Drinks Cafe",
-            "Description": "A cozy cafe run by Gideon.",
-            "Texture": "Buildings/Shed",
+            "Name": "More Drinks Coffee and Tea Cafe",
+            "Description": "A cozy coffee and tea shop run by Gideon.",
+            "Texture": "Buildings/Big Shed",
             "Builder": "Robin",
             "BuildCost": 0,
             "BuildMaterials": [],
             "BuildDays": 0,
             "Size": {"X": 7, "Y": 3},
-            "HumanDoor": {"X": 3, "Y": 3},
-            "IndoorMap": "Shed",
+            "HumanDoor": {"X": 3, "Y": 2},
+            "IndoorMap": "Shed2",
             "IndoorMapType": "StardewValley.Shed"
         }
     }
 })
+assert content["Changes"][-1]["Entries"]["BentleyPlayz_MoreDrinks_Cafe"]["Texture"] == "Buildings/Big Shed"
+assert content["Changes"][-1]["Entries"]["BentleyPlayz_MoreDrinks_Cafe"]["IndoorMap"] == "Shed2"
 
 # Build-time guard: event scripts address NPCs by their INTERNAL id (the Data/Characters
 # key), never by display name. Fail the build if the Gus intro refers to Gideon by any
@@ -305,8 +307,8 @@ assert len(list(ASSETS.glob("*.png")))==4
 (OUT/"Saloon_Collision_Grid.md").write_text("""# Saloon station collision grid
 
 Map: `Maps/Saloon`
-Solid, interactive footprint: `(16,19)`, **2 columns × 1 row** (Buildings layer, unchanged).
-Decorative overlay: `(16,18)`, 2 columns × 1 row (Front layer counter top, no action, no collision).
+Solid, interactive footprint: `(16,19)`, **2 columns Ã 1 row** (Buildings layer, unchanged).
+Decorative overlay: `(16,18)`, 2 columns Ã 1 row (Front layer counter top, no action, no collision).
 Coordinates use zero-based tile coordinates.
 
 | y | x=14 | x=15 | x=16 | x=17 | x=18 | x=19 |
