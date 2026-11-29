@@ -20,33 +20,20 @@ SHEET = "cafe_interior_tiles.png"
 CAFE = "BentleyPlayz_MoreDrinks_Cafe"
 MAP_NAME = "BentleyPlayz_MoreDrinks_CafeInterior"
 
-# Service counter: Gus's bar, using the tile numbers and layering in vanilla Maps/Saloon.
-# Gideon stands at (9, 4), centred behind it. The right end is the left end mirrored.
-ENDS_SHEET = "cafe_counter_ends.png"
-ENDS_FIRST = ART_FIRST + 272
-LEFT, RIGHT = 6, 12
-POST, CAP, END_FRONT, TOP, PANEL = 886, 918, 950, 919, 951   # townInterior gids
+# Service counter: Gus's bar, using the exact vanilla tiles and layering in Maps/Saloon.
+# Left end 918 (cap) + 950 (front); top 919 (Front); front panel 951 (Buildings);
+# right end 894 (cap) + 3224 (front, from townInterior_2). Gideon stands at (9, 4).
+LEFT, RIGHT = 7, 11
+CAP_L, FRONT_L, TOP, PANEL, CAP_R, FRONT_R = 918, 950, 919, 951, 894, 3224
 
 def counter_tiles():
     """{(layer, x, y): gid} for every tile the counter adds."""
     tiles = {}
-    for x, post, cap, front in ((LEFT, POST, CAP, END_FRONT),
-                                (RIGHT, ENDS_FIRST, ENDS_FIRST + 1, ENDS_FIRST + 2)):
-        tiles.update({("Front", x, 4): post, ("Front", x, 5): cap,
-                      ("Buildings", x, 5): cap, ("Buildings", x, 6): front})
+    for x, cap, front in ((LEFT, CAP_L, FRONT_L), (RIGHT, CAP_R, FRONT_R)):
+        tiles.update({("Front", x, 5): cap, ("Buildings", x, 5): cap, ("Buildings", x, 6): front})
     for x in range(LEFT + 1, RIGHT):
         tiles.update({("Front", x, 5): TOP, ("Buildings", x, 6): PANEL})
     return tiles
-
-def mirrored_ends():
-    """Mirror the three vanilla end tiles (Tiled flip flags are avoided)."""
-    sheet = Image.new("RGBA", (48, 16))
-    with Image.open(ROOT / "reference-assets" / ".._.._.._.._.._.._.._.._Maps_townInterior.png") as src:
-        src = src.convert("RGBA")
-        for i, gid in enumerate((POST, CAP, END_FRONT)):
-            x, y = (gid - 1) % 32 * 16, (gid - 1) // 32 * 16
-            sheet.paste(src.crop((x, y, x + 16, y + 16)).transpose(Image.FLIP_LEFT_RIGHT), (i * 16, 0))
-    return sheet
 
 def art_gid(x, y):
     """Tile of the hand-drawn canvas that belongs at map position (x, y)."""
@@ -72,10 +59,11 @@ def build(out):
         cell = all_layers[name][y * W + x]
         assert int(cell.get("gid", 0)) == 0, f"counter would overwrite {name} {x},{y}"
         cell.set("gid", str(gid))
-    ends = ET.Element("tileset", firstgid=str(ENDS_FIRST), name="z_bentley_counter_ends",
-                      tilewidth="16", tileheight="16", tilecount="3", columns="3")
-    ET.SubElement(ends, "image", source=ENDS_SHEET, width="48", height="16")
-    root.insert(list(root).index(sheet) + 1, ends)
+    # Gus's right-end front tile (3224) lives in townInterior_2, as in the vanilla Saloon.
+    town2 = [t for t in root.findall("tileset") if t.get("firstgid") == "2177"][0]
+    town2.set("tilecount", "1312")
+    town2.find("image").attrib.update(width="512", height="656")
+    town2.find("image").set("source", "Maps_townInterior_2")
     # Drop wallpaper/flooring IDs so the game can't repaint over the cafe design.
     props = root.find("properties")
     for p in list(props):
@@ -87,19 +75,18 @@ def build(out):
                 group.remove(obj)
     # Point tilesheets at the game's own Content/Maps textures.
     for image in root.iter("image"):
-        if image.get("source") not in (SHEET, ENDS_SHEET):
+        if image.get("source") != SHEET:
             image.set("source", image.get("source").split("Maps_")[-1] + ".png")
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     cafe_interior_art.build().save(out.parent / SHEET, optimize=True)
-    mirrored_ends().save(out.parent / ENDS_SHEET, optimize=True)
     tree.write(out, encoding="utf-8", xml_declaration=True)
     validate(out)
 
 def validate(path):
     new, old = ET.parse(path).getroot(), ET.parse(SOURCE).getroot()
     assert [i.get("source") for i in new.iter("image")] == [
-        "townInterior.png", "townInterior.png", SHEET, ENDS_SHEET]
+        "townInterior.png", "townInterior_2.png", SHEET]
     with Image.open(Path(path).parent / SHEET) as art:
         assert art.size == (272, 256) and art.convert("RGBA").getextrema()[3] == (255, 255)
     counter = counter_tiles()
