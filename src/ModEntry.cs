@@ -3,6 +3,7 @@ using System.IO;
 using System.Text;
 using System.Threading.Tasks;
 using System.Collections.Generic;
+using System.Linq;
 using StardewValley.Menus;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
@@ -61,7 +62,7 @@ internal sealed partial class ModEntry : Mod
     private void OnSaveLoaded(object? sender, SaveLoadedEventArgs e)
     {
         this.LoadCafeMode();
-        this.ApplyGideonLocation();
+        this.ReconcileGideonLocation();
         this.WriteDiagnostic("INFO", "Save loaded. Runtime diagnostics are active for this session.");
         this.RunSafely("HunnyBwat shoutout GUI", () =>
         {
@@ -75,8 +76,72 @@ internal sealed partial class ModEntry : Mod
         this.WriteDiagnostic("INFO", "Returned to title. Save session ended.");
     }
 
+    private void ReconcileGideonLocation()
+    {
+        if (!Context.IsWorldReady)
+            return;
+
+        this.cachedGideon ??= Utility.fuzzyCharacterSearch("Gideon");
+        NPC? gideon = this.cachedGideon;
+        if (gideon is null)
+            return;
+
+        GameLocation? target = null;
+        int tileX = 16;
+        int tileY = 18;
+
+        if (this.CafeModeEnabled)
+        {
+            var cafe = Game1.getFarm().buildings.FirstOrDefault(
+                building => building.buildingType.Value == CafeBuildingId);
+            target = cafe?.GetIndoors();
+            if (target is not null)
+            {
+                tileX = CafeGideonTileX;
+                tileY = CafeGideonTileY;
+            }
+        }
+
+        // Safe fallback: never remove Gideon from the world if the Cafe is absent,
+        // being replaced, or its interior hasn't been created by the game yet.
+        target ??= Game1.getLocationFromName("Saloon");
+        if (target is null)
+            return;
+
+        gideon.DefaultMap = target.NameOrUniqueName;
+        gideon.DefaultPosition = new Microsoft.Xna.Framework.Vector2(tileX * 64, tileY * 64);
+
+        bool isInTarget = target.characters.Contains(gideon);
+        int currentTileX = (int)(gideon.Position.X / 64f);
+        int currentTileY = (int)(gideon.Position.Y / 64f);
+        if (!isInTarget)
+        {
+            Game1.warpCharacter(gideon, target.NameOrUniqueName,
+                new Microsoft.Xna.Framework.Vector2(tileX, tileY));
+            gideon.faceDirection(2);
+            this.Monitor.Log(
+                $"Repositioned Gideon into {target.NameOrUniqueName} at tile ({tileX}, {tileY}).",
+                LogLevel.Trace);
+        }
+        else if (currentTileX != tileX || currentTileY != tileY)
+        {
+            gideon.Position = new Microsoft.Xna.Framework.Vector2(tileX * 64, tileY * 64);
+            gideon.faceDirection(2);
+            this.Monitor.Log(
+                $"Corrected Gideon's position in {target.NameOrUniqueName} to tile ({tileX}, {tileY}).",
+                LogLevel.Trace);
+        }
+    }
+
     private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
     {
+        // Gideon has no schedule file: he should remain at his configured service tile 24/7.
+        // Re-resolve the live Cafe interior periodically because rebuilding the building creates
+        // a new runtime location name. If the Cafe is missing or its interior isn't ready yet,
+        // keep Gideon safely in the vanilla Saloon instead of leaving him in a stale interior.
+        if (e.Ticks % 60 == 0)
+            this.RunSafely("Gideon location reconciliation", this.ReconcileGideonLocation);
+
         // The Options page is created dynamically by the game, so inject our entry while it is open.
         this.InjectCafeOptionsButton();
 
