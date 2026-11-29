@@ -118,7 +118,7 @@ internal sealed partial class ModEntry : Mod
         this.pendingCafeReturnLocation = returnLocation;
         this.pendingCafeReturnX = returnX;
         this.pendingCafeReturnY = returnY;
-        this.pendingCafeBuildingCount = Game1.getFarm().buildings.Count(p => p.buildingType.Value == CafeBuildingId);
+        this.pendingCafeBuildingCount = Game1.getFarm().buildings.Where(p => p.buildingType.Value == CafeBuildingId).Count();
         menu.exitFunction = this.RestoreAfterCafeCarpenterMenu;
     }
 
