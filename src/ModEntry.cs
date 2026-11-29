@@ -72,6 +72,8 @@ internal sealed partial class ModEntry : Mod
 
     private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
     {
+        // The Options page is created dynamically by the game, so inject our entry while it is open.
+        this.InjectCafeOptionsButton();
 
         if (e.Ticks % 120 != 0)
             return;
