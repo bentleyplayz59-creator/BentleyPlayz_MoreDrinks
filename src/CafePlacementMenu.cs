@@ -53,7 +53,7 @@ internal sealed class CafePlacementMenu : CarpenterMenu
                     this.freeze = true;
                     Game1.playSound("axe");
                     // Our exit function restores the original map and parent menu.
-                    DelayedAction.functionAfterDelay(this.exitThisMenu, 2000);
+                    DelayedAction.functionAfterDelay(() => this.exitThisMenu(), 2000);
                 }
                 else
                 {
