@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Build the cafe interior: vanilla Shed2 shell with custom walls and flooring.
 
-Wall and floor art is drawn by cafe_interior_art.py. No extra tables, chairs,
-stools, or decorative furniture are placed; the required shop counter remains.
+Wall and floor art is drawn by cafe_interior_art.py. The required shop counter and two dining
+sets (vanilla Saloon round table + red stools, see cafe_furniture_art.py) are placed; no other
+furniture or decoration is added.
 """
 import json
 import sys
@@ -11,6 +12,7 @@ from pathlib import Path
 
 from PIL import Image
 
+import cafe_furniture_art
 import cafe_interior_art
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,6 +31,14 @@ MAP_NAME = "BentleyPlayz_MoreDrinks_CafeInterior"
 LEFT, RIGHT = 4, 14
 GIDEON_TILE = (9, 6)
 
+# Dining sets: two identical sets (vanilla round table + red stool centered above and below),
+# composed from exact vanilla Maps_townInterior.png pixels (see cafe_furniture_art.py) onto a
+# 3x4-tile strip appended below the 272x256 cafe canvas: sheet rows 16..19, columns 0..2.
+SHEET_W, ART_H, SHEET_H = 272, 256, 320
+STRIP_ROW0 = ART_H // 16          # first sheet row of the furniture strip (16)
+SET_ORIGINS = (4, 12)             # left tile column of each 3-wide set: mirrored about the x=9 aisle
+SET_Y = 10                        # top tile row of each 4-tall set (rows 10..13); rows 8-9 and 14-15 stay open
+
 # Shop the counter opens: the same unlimited-stock More Drinks shop as the Saloon kiosk (same action
 # string, same Data/Shops id). Gus's vanilla "Saloon" shop is never touched. Customers stand at y8
 # facing up, so the action lives on the counter front panel row (Buildings layer, y7).
@@ -46,6 +56,26 @@ def counter_tiles():
         tiles.update({("Front", x, 6): TOP, ("Buildings", x, 7): PANEL})
     return tiles
 
+def strip_gid(col, row):
+    """Tile id of strip tile (col, row) in the cafe sheet."""
+    return ART_FIRST + (STRIP_ROW0 + row) * 17 + col
+
+def furniture_tiles():
+    """{(layer, x, y): gid} for both dining sets: only tiles that hold art, so empty corners stay walkable."""
+    tiles = {}
+    cells = cafe_furniture_art.occupied(cafe_furniture_art.compose())
+    for origin in SET_ORIGINS:
+        for col, row in cells:
+            tiles[("Buildings", origin + col, SET_Y + row)] = strip_gid(col, row)
+    return tiles
+
+def sheet_image():
+    """Cafe sheet: opaque 272x256 wall/floor canvas + transparent 272x64 strip holding the dining set."""
+    sheet = Image.new("RGBA", (SHEET_W, SHEET_H), (0, 0, 0, 0))
+    sheet.paste(cafe_interior_art.build(), (0, 0))
+    sheet.alpha_composite(cafe_furniture_art.compose(), (0, ART_H))
+    return sheet
+
 def art_gid(x, y):
     """Tile of the hand-drawn canvas that belongs at map position (x, y)."""
     return ART_FIRST + (y - 1) * 17 + (x - 1)
@@ -62,13 +92,13 @@ def build(out):
     # Swap the vanilla wallpaper sheet for the cafe sheet.
     sheet = [t for t in root.findall("tileset") if t.get("name") == "walls_and_floors"][0]
     sheet.set("name", "z_bentley_cafe")
-    sheet.set("tilecount", "272")
+    sheet.set("tilecount", str(17 * SHEET_H // 16))
     sheet.set("columns", "17")
-    sheet.find("image").attrib.update(source=SHEET, width="272", height="256")
+    sheet.find("image").attrib.update(source=SHEET, width=str(SHEET_W), height=str(SHEET_H))
     all_layers = {l.get("name"): list(l.find("data")) for l in root.findall("layer")}
-    for (name, x, y), gid in counter_tiles().items():
+    for (name, x, y), gid in {**counter_tiles(), **furniture_tiles()}.items():
         cell = all_layers[name][y * W + x]
-        assert int(cell.get("gid", 0)) == 0, f"counter would overwrite {name} {x},{y}"
+        assert int(cell.get("gid", 0)) == 0, f"counter/furniture would overwrite {name} {x},{y}"
         cell.set("gid", str(gid))
     # Drop wallpaper/flooring IDs so the game can't repaint over the cafe design.
     props = root.find("properties")
@@ -85,7 +115,7 @@ def build(out):
             image.set("source", image.get("source").split("Maps_")[-1] + ".png")
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    cafe_interior_art.build().save(out.parent / SHEET, optimize=True)
+    sheet_image().save(out.parent / SHEET, optimize=True)
     tree.write(out, encoding="utf-8", xml_declaration=True)
     validate(out)
 
@@ -94,8 +124,18 @@ def validate(path):
     assert [i.get("source") for i in new.iter("image")] == [
         "townInterior.png", "townInterior.png", SHEET]
     with Image.open(Path(path).parent / SHEET) as art:
-        assert art.size == (272, 256) and art.convert("RGBA").getextrema()[3] == (255, 255)
-    counter = counter_tiles()
+        art = art.convert("RGBA")
+        assert art.size == (SHEET_W, SHEET_H)
+        assert art.crop((0, 0, SHEET_W, ART_H)).getextrema()[3] == (255, 255), "wall/floor canvas must stay opaque"
+        strip = art.crop((0, ART_H, 48, SHEET_H))
+        table, stool = cafe_furniture_art.crops()
+        assert strip.tobytes() == cafe_furniture_art.compose().tobytes(), "furniture strip is not the composed vanilla art"
+        # every table/stool pixel in the strip equals the vanilla pixel (no recolor, alpha preserved)
+        assert strip.crop((8, 16, 40, 45)).tobytes() == table.tobytes(), "table differs from vanilla"
+        for y0 in (0, 45):
+            assert strip.crop((17, y0, 31, y0 + 16)).tobytes() == stool.tobytes(), "stool differs from vanilla"
+        assert art.crop((48, ART_H, SHEET_W, SHEET_H)).getchannel("A").getbbox() is None, "stray strip pixels"
+    counter, furniture = counter_tiles(), furniture_tiles()
     for a, b in zip(old.findall("layer"), new.findall("layer")):
         ga = [int(t.get("gid", 0)) for t in a.find("data")]
         gb = [int(t.get("gid", 0)) for t in b.find("data")]
@@ -105,12 +145,16 @@ def validate(path):
             if (name, x, y) in counter:
                 assert p == 0 and q == counter[(name, x, y)], f"wrong counter tile: {name} {x},{y}"
                 continue
+            if (name, x, y) in furniture:
+                assert p == 0 and q == furniture[(name, x, y)], f"wrong furniture tile: {name} {x},{y}"
+                continue
             assert bool(p) == bool(q), f"tile added/removed: {name} {x},{y}"
             if p != q:
                 allowed = 1 <= x <= 17 and (
                     (name == "Back" and 1 <= y <= 16) or (name == "Buildings" and y == 3))
                 assert allowed and ART_FIRST <= q < ART_FIRST + 272, f"unexpected edit {name} {x},{y}"
     check_walkable(new)
+    check_furniture(new)
     names = {p.get("name") for p in new.iter("property")}
     assert "Warp" in names and not names & {"WallIDs", "FloorIDs", "WallID", "FloorID"}
 
@@ -128,6 +172,32 @@ def check_walkable(root):
     assert seen == open_tiles and GIDEON_TILE in seen, "counter blocks part of the cafe"
     assert all((9, y) in open_tiles for y in range(8, 16)), "center entrance aisle not clear"
     assert all((x, 8) in open_tiles for x in range(1, 18)), "customer counter-approach row not clear"
+
+def check_furniture(root):
+    """Both dining sets are present, mirrored about the x=9 aisle, and leave every path open."""
+    layers = {l.get("name"): [int(t.get("gid", 0)) for t in l.find("data")] for l in root.findall("layer")}
+    furn = furniture_tiles()
+    assert len(SET_ORIGINS) == 2 and SET_ORIGINS[0] + SET_ORIGINS[1] + 2 == 18, "sets must mirror about x=9"
+    cells = cafe_furniture_art.occupied(cafe_furniture_art.compose())
+    assert len(furn) == 2 * len(cells) and len(cells) == 8, "expected 2 sets x 8 art tiles"
+    for (name, x, y), gid in furn.items():
+        assert layers[name][y * W + x] == gid, f"furniture tile missing: {name} {x},{y}"
+        assert 1 <= x <= 17 and 10 <= y <= 13, f"furniture outside the dining area: {x},{y}"
+        assert x not in range(7, 12), f"furniture intrudes on the center aisle: {x},{y}"
+    # every furniture tile is on Buildings (solid); the sets add no other tiles
+    assert all(name == "Buildings" for name, _, _ in furn)
+    # four stools: top and bottom tile of the strip's middle column, once per set
+    for origin in SET_ORIGINS:
+        for row in (0, 3):
+            assert layers["Buildings"][(SET_Y + row) * W + origin + 1] == strip_gid(1, row)
+    solid = {(x, y) for y in range(17) for x in range(W) if layers["Buildings"][y * W + x]}
+    assert GIDEON_TILE not in {(x, y) for (_, x, y) in furn}, "furniture on Gideon's tile"
+    assert all((9, y) not in solid for y in range(8, 16)), "center aisle blocked"
+    # each stool has a walkable neighbour so it can be reached
+    for origin in SET_ORIGINS:
+        for row in (0, 3):
+            x, y = origin + 1, SET_Y + row
+            assert any((x + dx, y + dy) not in solid for dx, dy in ((-1, 0), (1, 0), (0, -1 if row == 0 else 1))), f"stool {x},{y} unreachable"
 
 def apply(content_dir):
     """Add the map to a pack generated by build_pack.py and point the cafe at it."""
@@ -152,7 +222,7 @@ def apply(content_dir):
     shops[0].pop("Update", None)
     shops[0]["LogName"] = "Add all drinks to the More Drinks shop with unlimited stock (Cafe counter and Saloon kiosk)"
     content["Changes"].append({
-        "LogName": "Load the empty cafe interior (walls, flooring, and service counter)", "Action": "Load",
+        "LogName": "Load the cafe interior (walls, flooring, service counter, and two dining sets)", "Action": "Load",
         "Target": "Maps/" + MAP_NAME, "FromFile": "assets/cafe-interior.tmx"})
     # The counter opens the existing shop: same action string as the Saloon kiosk. Tile properties
     # can't be stored per tile in a TMX, so they are applied with EditMap after the Load above.
