@@ -43,12 +43,38 @@ internal sealed partial class ModEntry
         string? savedMode = this.Helper.Data.ReadSaveData<string>(CafeModeKey);
         this.cafeCompatibilityMode = !string.Equals(savedMode, "false", StringComparison.OrdinalIgnoreCase);
         this.Monitor.Log($"Cafe compatibility mode: {(this.cafeCompatibilityMode ? "ON" : "OFF")}.", LogLevel.Info);
+        // Content Patcher may have read the token before the saved value was loaded.
+        this.RefreshContentPatcherContext();
+    }
+
+    // Content Patcher only re-reads mod-provided tokens during its own context updates
+    // (day start, location/time change). Without this, a toggle leaves its patches evaluated
+    // against the OLD value, so the Saloon map is rebuilt with the stale counter overlay.
+    private void RefreshContentPatcherContext()
+    {
+        try
+        {
+            bool triggered = this.Helper.ConsoleCommands.Trigger("patch", new[] { "update" });
+            this.Monitor.Log(triggered
+                ? "Asked Content Patcher to refresh its context after the Cafe mode change."
+                : "Content Patcher 'patch update' command was unavailable.", triggered ? LogLevel.Debug : LogLevel.Warn);
+        }
+        catch (Exception ex)
+        {
+            this.Monitor.Log($"Could not ask Content Patcher to refresh its context: {ex.Message}", LogLevel.Warn);
+        }
     }
 
     internal void SetCafeMode(bool enabled)
     {
         this.cafeCompatibilityMode = enabled;
         this.Helper.Data.WriteSaveData(CafeModeKey, enabled ? "true" : "false");
+
+        // 1. Make Content Patcher re-evaluate every CafeMode condition NOW, so the Saloon
+        //    counter overlay, Data/Shops entry, events and dialogue match the new value.
+        this.RefreshContentPatcherContext();
+
+        // 2. Drop anything already cached from the old value.
         this.Helper.GameContent.InvalidateCache("Data/Buildings");
         this.Helper.GameContent.InvalidateCache("Data/Shops");
         this.Helper.GameContent.InvalidateCache("Maps/Saloon");
@@ -59,14 +85,25 @@ internal sealed partial class ModEntry
         this.Helper.GameContent.InvalidateCache("Maps/Town_winter");
         this.Helper.GameContent.InvalidateCache("Data/Events/Saloon");
 
-        // Reload the active map immediately so Content Patcher's updated mode
-        // conditions rebuild tile visuals and tile properties without a location re-entry.
-        GameLocation? currentLocation = Game1.currentLocation;
-        if (currentLocation is not null
-            && (currentLocation.NameOrUniqueName == "Saloon" || currentLocation.NameOrUniqueName == "Town"))
+        // 3. Rebuild the active map a few ticks later, after Content Patcher has applied
+        //    its updated edits, so already-applied tiles and properties are replaced.
+        int ticksLeft = 4;
+        void ReloadWhenReady(object? sender, StardewModdingAPI.Events.UpdateTickedEventArgs e)
         {
-            currentLocation.reloadMap();
+            if (--ticksLeft > 0)
+                return;
+            this.Helper.Events.GameLoop.UpdateTicked -= ReloadWhenReady;
+            GameLocation? currentLocation = Game1.currentLocation;
+            if (currentLocation is not null
+                && (currentLocation.NameOrUniqueName == "Saloon" || currentLocation.NameOrUniqueName == "Town"))
+            {
+                currentLocation.reloadMap();
+            }
+            Game1.addHUDMessage(new HUDMessage(
+                enabled ? "Saloon Compatibility ON: vanilla Saloon restored." : "Saloon Compatibility OFF: drinks counter returns to the Saloon.",
+                2));
         }
+        this.Helper.Events.GameLoop.UpdateTicked += ReloadWhenReady;
 
         this.Monitor.Log($"Cafe compatibility mode changed to {(enabled ? "ON" : "OFF")}.", LogLevel.Info);
         this.ApplyGideonLocation();
@@ -191,7 +228,7 @@ internal sealed partial class ModEntry
 
 internal sealed class CafeAccessMenu : IClickableMenu
 {
-    private const int HorizontalPadding = 48;
+    private const int HorizontalPadding = 60;
     private const int ButtonHeight = 58;
     private const string Description = "ON restores the vanilla Saloon and moves Gideon into your built Cafe. OFF keeps the existing Saloon integration.";
     private const string Footer = "The Cafe uses the vanilla Big Shed exterior and a furnished private interior with its own drink counter. Building cost: free and construction is instant; vanilla building prices are unchanged.";
@@ -235,7 +272,7 @@ internal sealed class CafeAccessMenu : IClickableMenu
     private void LayoutMenu()
     {
         int availableWidth = Math.Max(240, Game1.uiViewport.Width - 64);
-        this.width = Math.Min(800, availableWidth);
+        this.width = Math.Min(1000, availableWidth);
         this.textWidth = Math.Max(120, this.width - HorizontalPadding * 2);
         this.textLeft = this.xPositionOnScreen + HorizontalPadding;
 
@@ -248,8 +285,8 @@ internal sealed class CafeAccessMenu : IClickableMenu
         int descriptionHeight = this.descriptionLines.Length * Game1.smallFont.LineSpacing;
         int footerHeight = this.footerLines.Length * Game1.smallFont.LineSpacing;
 
-        const int topPadding = 28;
-        const int bottomPadding = 26;
+        const int topPadding = 52;
+        const int bottomPadding = 52;
         const int titleGap = 12;
         const int descriptionGap = 16;
         const int buttonGap = 14;
@@ -364,7 +401,8 @@ internal sealed class CafeAccessMenu : IClickableMenu
     public override void draw(SpriteBatch b)
     {
         b.Draw(Game1.fadeToBlackRect, Game1.graphics.GraphicsDevice.Viewport.Bounds, Color.Black * 0.6f);
-        Game1.drawDialogueBox(this.xPositionOnScreen, this.yPositionOnScreen, this.width, this.height, false, true);
+        // Draw the panel at exactly this menu's bounds so the title and text sit inside it.
+        IClickableMenu.drawTextureBox(b, this.xPositionOnScreen, this.yPositionOnScreen, this.width, this.height, Color.White);
 
         string title = "Cafe Settings";
         float titleWidth = Game1.dialogueFont.MeasureString(title).X;
