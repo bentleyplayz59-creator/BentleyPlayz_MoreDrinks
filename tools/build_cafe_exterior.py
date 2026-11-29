@@ -69,13 +69,54 @@ def recolor(img):
     return img
 
 
-def windows(img):
+def clapboard(y):
+    k = y % 4
+    return CREAM["hi"] if k == 0 else CREAM["shade"] if k == 3 else CREAM["base"]
+
+
+def clean(img):
+    """Strip vanilla leftovers that the cream recolor leaves as dotted outlines:
+    the carved gable plaques and the two log posts/window frames flanking the door."""
     px = img.load()
-    for y in range(86, 102):
-        for x in list(range(17, 39)) + list(range(73, 96)):
-            if px[x, y] == NAVY:
-                t = (y - 86) / 15
-                px[x, y] = (round(250 - 22 * t), round(222 - 40 * t), round(140 - 30 * t), 255)
+    # gable: drop stray navy specks between the roof edge outline and the sign area
+    for y in range(58, 80):
+        for step, x_from, x_to in ((-1, 39, 0), (1, 73, W - 1)):
+            xb = None
+            for x in range(x_from, x_to, step):
+                c = px[x, y]
+                if c[3] == 255 and c[1] >= c[0] + 10 and c != NAVY:   # teal roof pixel
+                    xb = x
+                    break
+            if xb is None:
+                continue
+            lo, hi = sorted((xb + 3 * -step, x_from))
+            for x in range(lo, hi + 1):
+                if px[x, y] == NAVY:
+                    px[x, y] = clapboard(y)
+    # posts + window frames: clear every non-cream pixel in the two window columns
+    for x0, x1 in ((18, 40), (72, 92)):
+        for y in range(72, 126):
+            for x in range(x0, x1 + 1):
+                c = px[x, y]
+                if c[3] == 255 and c not in CREAM.values():
+                    px[x, y] = clapboard(y)
+
+
+def window(d, cx, y0=88, y1=100):
+    """Lit cafe window centred on cx: brown frame, warm glass, cross mullion, sill."""
+    frame, frame_d = hx("#7a4a2a"), hx("#4f311c")
+    x0, x1 = cx - 8, cx + 8
+    d.rectangle((x0, y0, x1, y1 - 1), fill=frame, outline=NAVY)
+    gx0, gx1, gy0, gy1 = x0 + 2, x1 - 2, y0 + 2, y1 - 3
+    for y in range(gy0, gy1 + 1):
+        t = (y - gy0) / max(1, gy1 - gy0)
+        col = (round(255 - 25 * t), round(226 - 48 * t), round(140 - 40 * t), 255)
+        d.line((gx0, y, gx1, y), fill=col)
+    d.line((cx, gy0, cx, gy1), fill=frame)
+    d.line((gx0, (gy0 + gy1) // 2, gx1, (gy0 + gy1) // 2), fill=frame)
+    d.line((gx0, gy0, gx1, gy0), fill=hx("#ffe9a6"))
+    d.line((x0 - 1, y1, x1 + 1, y1), fill=frame_d)      # sill
+    d.line((x0 - 1, y1 + 1, x1 + 1, y1 + 1), fill=NAVY)
 
 
 def awning(d, x0, x1, y0, y1, stripe=3):
@@ -185,13 +226,15 @@ def build(ref=REF):
     img = Image.open(ref / SHED).convert("RGBA")
     assert img.size == (W, H), img.size
     recolor(img)
-    windows(img)
+    clean(img)
     d = ImageDraw.Draw(img)
-    awning(d, 17, 37, 80, 88)
-    awning(d, 74, 94, 80, 88)
+    window(d, 27)
+    window(d, 84)
+    awning(d, 17, 37, 80, 85)
+    awning(d, 74, 94, 80, 85)
     awning(d, 44, 67, 79, 84, stripe=4)
-    flower_box(d, 19, 35, 101)
-    flower_box(d, 76, 92, 101)
+    flower_box(d, 19, 35, 102)
+    flower_box(d, 76, 92, 102)
     d.rectangle((60, 112, 61, 113), fill=hx("#ffd84a"))       # brass knob, door tile x=3
     town = Image.open(ref / TOWN)
     panel = cafe_sign(town)
