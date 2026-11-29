@@ -101,14 +101,24 @@ internal sealed partial class ModEntry
     internal void OpenCafeBuilding(CafeAccessMenu parent)
     {
         var menu = new CarpenterMenu(Game1.builder_robin, Game1.getFarm());
-        var blueprint = menu.Blueprints.FirstOrDefault(p => p.Id == CafeBuildingId);
-        if (blueprint is null)
+        var blueprintsField = this.Helper.Reflection.GetField<List<BluePrint>>(menu, "blueprints", false);
+        var blueprintIndexField = this.Helper.Reflection.GetField<int>(menu, "currentBlueprintIndex", false);
+        if (blueprintsField is null || blueprintIndexField is null)
         {
-            this.Monitor.Log("The CafÃ© blueprint wasn't registered. Check Content Patcher's Data/Buildings load.", LogLevel.Error);
+            this.Monitor.Log("The game's CarpenterMenu blueprint fields weren't found; cannot preselect the Café safely.", LogLevel.Error);
             return;
         }
 
-        menu.SetNewActiveBlueprint(blueprint);
+        List<BluePrint> blueprints = blueprintsField.GetValue();
+        int cafeIndex = blueprints.FindIndex(p => p.Id == CafeBuildingId);
+        if (cafeIndex < 0)
+        {
+            this.Monitor.Log("The Café blueprint wasn't registered in Robin's CarpenterMenu. Check Content Patcher's Data/Buildings load.", LogLevel.Error);
+            return;
+        }
+
+        blueprintIndexField.SetValue(cafeIndex);
+        this.Helper.Reflection.GetMethod(menu, "setNewActiveBlueprint", false)?.Invoke();
         menu.exitFunction = () => Game1.activeClickableMenu = parent;
         menu.setUpForBuildingPlacement();
         Game1.activeClickableMenu = menu;
