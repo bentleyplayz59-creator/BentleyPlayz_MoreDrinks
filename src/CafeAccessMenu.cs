@@ -60,7 +60,7 @@ internal sealed partial class ModEntry
         if (!this.cafeButtonPages.Add(page))
             return;
 
-        page.options.Add(new OptionsButton("Cafe Access", () =>
+        page.options.Add(new OptionsButton("Cafe Settings", () =>
         {
             Game1.activeClickableMenu = new CafeAccessMenu(this);
         }));
@@ -141,12 +141,13 @@ internal sealed partial class ModEntry
 
         blueprintIndexField.SetValue(menu, cafeIndex);
         menu.GetType().GetMethod("setNewActiveBlueprint", flags)?.Invoke(menu, null);
-        menu.exitFunction = () =>
+        // Register this exact menu instance. The Harmony prefix intercepts both vanilla
+        // Carpenter return callbacks, including the delayed callback after successful placement.
+        CarpenterMenuReturnPatch.Register(menu, () =>
         {
-            // Return to the original location instead of CarpenterMenu's default Robin-area return.
             Game1.warpFarmer(returnLocation, returnTileX, returnTileY, false);
             Game1.activeClickableMenu = parent;
-        };
+        });
 
         // Keep the normal CarpenterMenu visible with the Café blueprint selected.
         // The player starts placement using Robin's standard Build button, preserving
@@ -199,9 +200,9 @@ internal sealed class CafeAccessMenu : IClickableMenu
         b.DrawString(Game1.smallFont, "OFF keeps the existing Saloon integration. ON restores the vanilla Saloon", new Vector2(this.xPositionOnScreen + 52, this.yPositionOnScreen + 88), Game1.textColor);
         b.DrawString(Game1.smallFont, "and moves Gideon to your built Cafe.", new Vector2(this.xPositionOnScreen + 52, this.yPositionOnScreen + 108), Game1.textColor);
         IClickableMenu.drawTextureBox(b, this.toggleBounds.X, this.toggleBounds.Y, this.toggleBounds.Width, this.toggleBounds.Height, Color.White);
-        b.DrawString(Game1.dialogueFont, "Compatibility mode: " + (this.mod.CafeModeEnabled ? "ON" : "OFF"), new Vector2(this.toggleBounds.X + 18, this.toggleBounds.Y + 12), Game1.textColor);
+        b.DrawString(Game1.dialogueFont, "Saloon Compatibility: " + (this.mod.CafeModeEnabled ? "ON" : "OFF"), new Vector2(this.toggleBounds.X + 18, this.toggleBounds.Y + 12), Game1.textColor);
         IClickableMenu.drawTextureBox(b, this.buildBounds.X, this.buildBounds.Y, this.buildBounds.Width, this.buildBounds.Height, Color.White);
-        b.DrawString(Game1.dialogueFont, "Build Cafe (Robin)", new Vector2(this.buildBounds.X + 18, this.buildBounds.Y + 12), Game1.textColor);
+        b.DrawString(Game1.dialogueFont, "Build Cafe", new Vector2(this.buildBounds.X + 18, this.buildBounds.Y + 12), Game1.textColor);
         b.DrawString(Game1.smallFont, "The placeholder Cafe uses the vanilla Shed exterior and interior.", new Vector2(this.xPositionOnScreen + 52, this.yPositionOnScreen + 300), Game1.textColor);
         b.DrawString(Game1.smallFont, "Building cost: free. Robin's vanilla building prices are unchanged.", new Vector2(this.xPositionOnScreen + 52, this.yPositionOnScreen + 322), Game1.textColor);
         this.drawMouse(b);
