@@ -1,39 +1,28 @@
 #!/usr/bin/env python3
-"""Build the cafe interior: vanilla Shed2 shell with new walls and flooring only.
+"""Build the cafe interior: vanilla Shed2 shell with custom walls and flooring.
 
-Only wall tiles (Back y=1-2, Buildings y=3) and floor tiles (Back y=3-16) change.
-Every tile used comes from the vanilla walls_and_floors sheet; no art is added.
+Only wall and floor tiles change. Their art is drawn by cafe_interior_art.py.
 """
 import json
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from PIL import Image
+
+import cafe_interior_art
+
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "reference-assets" / "Maps_Shed2.tmx"
-WF_FIRST, W = 4353, 19
+ART_FIRST, W = 4353, 19
+SHEET = "cafe_interior_tiles.png"
 CAFE = "BentleyPlayz_MoreDrinks_Cafe"
 MAP_NAME = "BentleyPlayz_MoreDrinks_CafeInterior"
 
-SAGE, BRICK, PANEL = 54, 19, 11          # wallpaper indices (16x48 each)
-PLANK, BORDER = 18, 16                   # floor indices (32x32 each)
 
-def wall_gid(index, row):
-    return WF_FIRST + (index // 16) * 48 + index % 16 + row * 16
-
-def floor_gid(index, x, y):
-    return WF_FIRST + 336 + (index // 8) * 32 + (index % 8) * 2 + (x - 1) % 2 + (y % 2) * 16
-
-def wallpaper_for(x):
-    if x in (5, 13):
-        return PANEL                     # wood pilasters framing the accent wall
-    if 6 <= x <= 12:
-        return BRICK                     # centred brick accent
-    return SAGE
-
-def is_border(x, y):
-    # Row 3 is hidden by the wall base and row 16 by the front trim.
-    return x in (1, 17) or y in (4, 15)
+def art_gid(x, y):
+    """Tile of the hand-drawn canvas that belongs at map position (x, y)."""
+    return ART_FIRST + (y - 1) * 17 + (x - 1)
 
 def build(out):
     tree = ET.parse(SOURCE)
@@ -41,13 +30,15 @@ def build(out):
     layers = {l.get("name"): list(l.find("data")) for l in root.findall("layer")}
     back, buildings = layers["Back"], layers["Buildings"]
     for x in range(1, 18):
-        paper = wallpaper_for(x)
-        back[W + x].set("gid", str(wall_gid(paper, 0)))
-        back[2 * W + x].set("gid", str(wall_gid(paper, 1)))
-        buildings[3 * W + x].set("gid", str(wall_gid(paper, 2)))
-        for y in range(3, 17):
-            floor = BORDER if is_border(x, y) else PLANK
-            back[y * W + x].set("gid", str(floor_gid(floor, x, y)))
+        for y in range(1, 17):
+            back[y * W + x].set("gid", str(art_gid(x, y)))
+        buildings[3 * W + x].set("gid", str(art_gid(x, 3)))
+    # Swap the vanilla wallpaper sheet for the cafe sheet.
+    sheet = [t for t in root.findall("tileset") if t.get("name") == "walls_and_floors"][0]
+    sheet.set("name", "z_bentley_cafe")
+    sheet.set("tilecount", "272")
+    sheet.set("columns", "17")
+    sheet.find("image").attrib.update(source=SHEET, width="272", height="256")
     # Drop wallpaper/flooring IDs so the game can't repaint over the cafe design.
     props = root.find("properties")
     for p in list(props):
@@ -59,16 +50,20 @@ def build(out):
                 group.remove(obj)
     # Point tilesheets at the game's own Content/Maps textures.
     for image in root.iter("image"):
-        image.set("source", image.get("source").split("Maps_")[-1] + ".png")
+        if image.get("source") != SHEET:
+            image.set("source", image.get("source").split("Maps_")[-1] + ".png")
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
+    cafe_interior_art.build().save(out.parent / SHEET, optimize=True)
     tree.write(out, encoding="utf-8", xml_declaration=True)
     validate(out)
 
 def validate(path):
     new, old = ET.parse(path).getroot(), ET.parse(SOURCE).getroot()
     assert [i.get("source") for i in new.iter("image")] == [
-        "townInterior.png", "townInterior.png", "walls_and_floors.png"]
+        "townInterior.png", "townInterior.png", SHEET]
+    with Image.open(Path(path).parent / SHEET) as art:
+        assert art.size == (272, 256) and art.convert("RGBA").getextrema()[3] == (255, 255)
     for a, b in zip(old.findall("layer"), new.findall("layer")):
         ga = [int(t.get("gid", 0)) for t in a.find("data")]
         gb = [int(t.get("gid", 0)) for t in b.find("data")]
@@ -79,7 +74,7 @@ def validate(path):
             if p != q:
                 allowed = 1 <= x <= 17 and (
                     (name == "Back" and 1 <= y <= 16) or (name == "Buildings" and y == 3))
-                assert allowed and WF_FIRST <= q < WF_FIRST + 16 * 43, f"unexpected edit {name} {x},{y}"
+                assert allowed and ART_FIRST <= q < ART_FIRST + 272, f"unexpected edit {name} {x},{y}"
     names = {p.get("name") for p in new.iter("property")}
     assert "Warp" in names and not names & {"WallIDs", "FloorIDs", "WallID", "FloorID"}
 
