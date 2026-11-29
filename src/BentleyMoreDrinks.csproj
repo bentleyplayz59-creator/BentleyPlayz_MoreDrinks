@@ -5,6 +5,7 @@
     <Version>1.0.1</Version>
     <TargetFramework>net6.0</TargetFramework>
     <LangVersion>10.0</LangVersion>
+    <EnableHarmony>true</EnableHarmony>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <EnableModDeploy>false</EnableModDeploy>
