@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using StardewModdingAPI;
 using System.Linq;
+using StardewModdingAPI;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewValley;
@@ -10,17 +10,18 @@ using StardewValley.Menus;
 
 namespace BentleyPlayz.MoreDrinks;
 
+public interface IContentPatcherApi
+{
+    void RegisterToken(IManifest mod, string name, Func<IEnumerable<string>?> getValue);
+}
+
 internal sealed partial class ModEntry
 {
     internal const string CafeBuildingId = "BentleyPlayz_MoreDrinks_Cafe";
     private const string CafeModeKey = "CafeCompatibilityMode";
     private bool cafeCompatibilityMode;
+    private NPC? cachedGideon;
     private readonly HashSet<OptionsPage> cafeButtonPages = new();
-
-    private interface IContentPatcherApi
-    {
-        void RegisterToken(IManifest mod, string name, Func<IEnumerable<string>?> getValue);
-    }
 
     private void RegisterCafeModeToken()
     {
@@ -69,27 +70,32 @@ internal sealed partial class ModEntry
     {
         if (!Context.IsWorldReady)
             return;
-        NPC? gideon = Utility.fuzzyCharacterSearch("Gideon");
+        this.cachedGideon ??= Utility.fuzzyCharacterSearch("Gideon");
+        NPC? gideon = this.cachedGideon;
         if (gideon is null)
             return;
 
+        GameLocation? saloon = Game1.getLocationFromName("Saloon");
         if (!this.cafeCompatibilityMode)
         {
             gideon.DefaultMap = "Saloon";
             gideon.DefaultPosition = new Vector2(16 * 64, 18 * 64);
+            if (saloon is not null && !saloon.characters.Contains(gideon))
+                Game1.warpCharacter(gideon, "Saloon", new Vector2(16, 18));
             return;
         }
 
         Building? cafe = Game1.getFarm().buildings.FirstOrDefault(p => p.buildingType.Value == CafeBuildingId);
         if (cafe?.GetIndoors() is not GameLocation indoors)
         {
-            Game1.getLocationFromName("Saloon")?.characters.Remove(gideon);
+            saloon?.characters.Remove(gideon);
             return;
         }
 
         gideon.DefaultMap = indoors.NameOrUniqueName;
         gideon.DefaultPosition = new Vector2(3 * 64, 2 * 64);
-        Game1.warpCharacter(gideon, indoors.NameOrUniqueName, new Vector2(3, 2));
+        if (!indoors.characters.Contains(gideon))
+            Game1.warpCharacter(gideon, indoors.NameOrUniqueName, new Vector2(3, 2));
     }
 
     internal void OpenCafeBuilding(CafeAccessMenu parent)

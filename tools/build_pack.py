@@ -233,9 +233,10 @@ content["Changes"].append({
             "Texture": "Buildings/Shed",
             "Builder": "Robin",
             "BuildCost": 0,
-            "BuildMaterials": {},
+            "BuildMaterials": [],
             "BuildDays": 0,
-            "Size": "7,3",
+            "Size": {"X": 7, "Y": 3},
+            "HumanDoor": {"X": 3, "Y": 3},
             "IndoorMap": "Shed",
             "IndoorMapType": "StardewValley.Shed"
         }
@@ -259,7 +260,8 @@ manifest = {
  "Author":"BentleyPlayz","Version":"1.0.1",
  "Description":"Content Patcher content for 50 coffees, 50 teas, the café building, and optional Saloon integration.",
  "UniqueID":"BentleyPlayz.MoreDrinks.Content",
- "Dependencies":[{"UniqueID":"BentleyPlayz.MoreDrinks","IsRequired":true}],\n "ContentPackFor":{"UniqueID":"Pathoschild.ContentPatcher","MinimumVersion":"2.9.0"}
+ "Dependencies":[{"UniqueID":"BentleyPlayz.MoreDrinks","IsRequired":true}],
+ "ContentPackFor":{"UniqueID":"Pathoschild.ContentPatcher","MinimumVersion":"2.9.0"}
 }
 (OUT/"content.json").write_text(json.dumps(content,indent=2,ensure_ascii=False),encoding="utf-8")
 (OUT/"manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
