@@ -1,7 +1,9 @@
 using System;
 using System.IO;
 using System.Text;
-using System.Threading.Tasks;\nusing System.Collections.Generic;\nusing StardewValley.Menus;
+using System.Threading.Tasks;
+using System.Collections.Generic;
+using StardewValley.Menus;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
 using StardewValley;
@@ -41,7 +43,8 @@ internal sealed partial class ModEntry : Mod
     {
         this.RunSafely("GameLaunched diagnostics", () =>
         {
-            this.RegisterCafeModeToken();\n            bool loaded = this.Helper.ModRegistry.IsLoaded(ContentPackId);
+            this.RegisterCafeModeToken();
+            bool loaded = this.Helper.ModRegistry.IsLoaded(ContentPackId);
             string message = loaded
                 ? $"Content Patcher pack '{ContentPackId}' detected."
                 : $"Content Patcher pack '{ContentPackId}' was NOT detected. Check that the combined mod's Content folder is installed beside Code.";
@@ -52,7 +55,9 @@ internal sealed partial class ModEntry : Mod
 
     private void OnSaveLoaded(object? sender, SaveLoadedEventArgs e)
     {
-        this.LoadCafeMode();\n        this.ApplyGideonLocation();\n        this.WriteDiagnostic("INFO", "Save loaded. Runtime diagnostics are active for this session.");
+        this.LoadCafeMode();
+        this.ApplyGideonLocation();
+        this.WriteDiagnostic("INFO", "Save loaded. Runtime diagnostics are active for this session.");
         this.RunSafely("HunnyBwat shoutout GUI", () =>
         {
             Game1.drawObjectDialogue("SHOUTOUT TO HUNNYBWAT!\n\nA special shoutout to HunnyBwat, the Twitch streamer, for inspiring this drinks collection. Thanks for supporting the Stardew Valley community!");
