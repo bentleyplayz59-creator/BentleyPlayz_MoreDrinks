@@ -26,7 +26,6 @@ internal sealed partial class ModEntry : Mod
     public override void Entry(IModHelper helper)
     {
         this.diagnosticPath = Path.Combine(helper.DirectoryPath, "diagnostics.log");
-        CafeFurnitureProtection.Apply(helper, this.Monitor);
 
         AppDomain.CurrentDomain.UnhandledException += this.OnUnhandledException;
         TaskScheduler.UnobservedTaskException += this.OnUnobservedTaskException;
@@ -36,7 +35,6 @@ internal sealed partial class ModEntry : Mod
         helper.Events.GameLoop.ReturnedToTitle += this.OnReturnedToTitle;
         helper.Events.GameLoop.UpdateTicked += this.OnUpdateTicked;
         helper.Events.GameLoop.TimeChanged += this.OnCafeModeTimeChanged;
-        helper.Events.Player.Warped += this.OnPlayerWarped;
 
         this.WriteDiagnostic("INFO", "========== BentleyPlayz More Drinks diagnostic session started ==========");
         this.WriteDiagnostic("INFO", $"Mod version: {this.ModManifest.Version}");
@@ -64,7 +62,6 @@ internal sealed partial class ModEntry : Mod
     {
         this.LoadCafeMode();
         this.ApplyGideonLocation();
-        this.EnsureCafeFurnitureInExistingCafe();
         this.WriteDiagnostic("INFO", "Save loaded. Runtime diagnostics are active for this session.");
         this.RunSafely("HunnyBwat shoutout GUI", () =>
         {

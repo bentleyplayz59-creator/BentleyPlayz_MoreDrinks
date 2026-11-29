@@ -337,7 +337,7 @@ assert "speak Gideon " not in _intro and "faceDirection Gideon " not in _intro, 
 
 manifest = {
  "Name":"BentleyPlayz More Drinks - Content",
- "Author":"BentleyPlayz","Version":"1.0.2",
+ "Author":"BentleyPlayz","Version":"1.0.3",
  "Description":"Content Patcher content for 50 coffees, 50 teas, the cafe building, and optional Saloon integration.",
  "UniqueID":"BentleyPlayz.MoreDrinks.Content",
  "Dependencies":[{"UniqueID":"BentleyPlayz.MoreDrinks","IsRequired":True}],
