@@ -238,9 +238,10 @@ content = {
 }
 content["Changes"].extend(gideon_npc.patches())
 
-# Saloon Compatibility ON means the original Saloon integration is active.
-# Apply the door access, counter, dialogue, and intro-event patches only in that mode.
-_SALOON_MODE = {"BentleyPlayz.MoreDrinks/CafeMode": "true"}
+# CafeMode ON moves Gideon into the built Cafe and restores the vanilla Saloon.
+# CafeMode OFF keeps Gideon at the Saloon, so only then apply its counter, dialogue,
+# intro-event, and entrance integration patches.
+_SALOON_MODE = {"BentleyPlayz.MoreDrinks/CafeMode": "false"}
 for _change in content["Changes"]:
     _target = _change.get("Target", "")
     if (_target.startswith("Characters/Dialogue/")
@@ -259,13 +260,13 @@ _salon_changes = [
 ]
 assert _salon_changes, "No Saloon compatibility patches were generated"
 assert all(change.get("When") == _SALOON_MODE for change in _salon_changes), (
-    "Every Saloon integration patch must require CafeMode=true (Saloon Compatibility ON)"
+    "Every Saloon integration patch must require CafeMode=false (Gideon stays at the Saloon)"
 )
 assert any(
     change.get("Target") == "Maps/Saloon"
     and change.get("FromFile") == "assets/kiosk-overlay.tmx"
     for change in _salon_changes
-), "The Saloon drinks counter overlay is missing from compatibility mode"
+), "The Saloon drinks counter overlay is missing from Gideon's Saloon mode"
 assert any(
     change.get("Target", "").startswith("Maps/Town")
     and any(
@@ -337,8 +338,8 @@ assert Image.open(ASSETS / "CafeExterior.png").size == (112, 128)
 (OUT/"Saloon_Collision_Grid.md").write_text("""# Saloon station collision grid
 
 Map: `Maps/Saloon`
-Solid, interactive footprint: `(16,19)`, **2 columns Ã 1 row** (Buildings layer, unchanged).
-Decorative overlay: `(16,18)`, 2 columns Ã 1 row (Front layer counter top, no action, no collision).
+Solid, interactive footprint: `(16,19)`, **2 columns ÃÂ 1 row** (Buildings layer, unchanged).
+Decorative overlay: `(16,18)`, 2 columns ÃÂ 1 row (Front layer counter top, no action, no collision).
 Coordinates use zero-based tile coordinates.
 
 | y | x=14 | x=15 | x=16 | x=17 | x=18 | x=19 |

@@ -15,10 +15,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
 
       - name: Set up .NET 6
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6.1.0
         with:
           dotnet-version: 6.0.x
 
@@ -95,7 +95,7 @@ jobs:
           fi
           echo "::notice::Packaging file checks passed; generated Content Patcher data was validated by tools/build_pack.py."
       - name: Upload installable mod folder as artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: BentleyPlayz_MoreDrinks
           path: release/

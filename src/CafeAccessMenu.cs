@@ -169,8 +169,6 @@ internal sealed class CafeAccessMenu : IClickableMenu
     private int textWidth;
     private int titleTop;
     private int descriptionTop;
-    private int toggleTop;
-    private int buildTop;
     private int footerTop;
 
     public CafeAccessMenu(ModEntry mod)
