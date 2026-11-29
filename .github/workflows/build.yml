@@ -95,7 +95,7 @@ jobs:
           assert "farmer 14 21" in event and "Gus 18 18" in event
           station = content / "assets/Kiosk.png"
           assert Image.open(station).size == (32, 32)
-          assert Image.open(content / "assets/CafeExterior.png").size == (96, 96)
+          assert Image.open(content / "assets/CafeExterior.png").size == (112, 128)
           cafe = next(c["Entries"]["BentleyPlayz_MoreDrinks_Cafe"] for c in cp["Changes"] if c["Target"] == "Data/Buildings")
           assert cafe["Texture"] == "Mods/{{ModId}}/CafeExterior"
           assert any(c.get("Action") == "Load" and c.get("Target") == "Mods/{{ModId}}/CafeExterior" and c.get("FromFile") == "assets/CafeExterior.png" for c in cp["Changes"])

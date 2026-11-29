@@ -13,29 +13,29 @@ ASSETS.mkdir(parents=True, exist_ok=True)
 # small front plaque into a Cafe sign. The interior remains untouched for now.
 cafe_exterior_source = ROOT / "reference-assets" / "Buildings_Big Shed.png"
 cafe_exterior = Image.open(cafe_exterior_source).convert("RGBA")
-assert cafe_exterior.size == (96, 96), f"Unexpected vanilla Big Shed texture size: {cafe_exterior.size}"
+assert cafe_exterior.size == (112, 128), f"Unexpected vanilla Big Shed texture size: {cafe_exterior.size}"
 draw = ImageDraw.Draw(cafe_exterior)
 # Rebuild only the plaque in the same warm wood / brass palette as the shed.
-draw.rectangle((38, 30, 57, 40), fill=(47, 28, 22, 255), outline=(35, 22, 18, 255))
-draw.rectangle((39, 31, 56, 39), fill=(112, 62, 34, 255), outline=(207, 151, 75, 255))
-draw.line((40, 32, 55, 32), fill=(231, 186, 112, 255))
+draw.rectangle((43, 47, 68, 59), fill=(47, 28, 22, 255), outline=(35, 22, 18, 255))
+draw.rectangle((44, 48, 67, 58), fill=(112, 62, 34, 255), outline=(207, 151, 75, 255))
+draw.line((45, 49, 66, 49), fill=(231, 186, 112, 255))
 glyphs = {
     "C": ("111", "100", "100", "100", "111"),
     "A": ("010", "101", "111", "101", "101"),
     "F": ("111", "100", "110", "100", "100"),
     "E": ("111", "100", "110", "100", "111"),
 }
-sign_x, sign_y = 41, 34
+sign_x, sign_y = 48, 52
 for letter_index, letter in enumerate("CAFE"):
     for gy, row in enumerate(glyphs[letter]):
         for px, bit in enumerate(row):
             if bit == "1":
                 draw.point((sign_x + letter_index * 4 + px, sign_y + gy), fill=(255, 229, 171, 255))
 # Accent over the final E spells Cafe.
-draw.point((53, 32), fill=(255, 229, 171, 255))
-draw.point((54, 32), fill=(255, 229, 171, 255))
+draw.point((60, 50), fill=(255, 229, 171, 255))
+draw.point((61, 50), fill=(255, 229, 171, 255))
 cafe_exterior.save(ASSETS / "CafeExterior.png", optimize=True)
-assert Image.open(ASSETS / "CafeExterior.png").size == (96, 96)
+assert Image.open(ASSETS / "CafeExterior.png").size == (112, 128)
 
 COFFEES = [
 "Amber Roast","Maple Latte","Vanilla Cloud","Caramel Swirl","Mocha Velvet","Hazelnut Hearth","Cinnamon Cappuccino","Toffee Macchiato","Cocoa Bean Brew","Brown Sugar Latte",
@@ -333,7 +333,7 @@ manifest = {
 assert len(objects)==len(buffs)==len(stock)==len(catalog)==100
 assert len(seen_effects)==100
 assert len(list(ASSETS.glob("*.png")))==5
-assert Image.open(ASSETS / "CafeExterior.png").size == (96, 96)
+assert Image.open(ASSETS / "CafeExterior.png").size == (112, 128)
 (OUT/"Saloon_Collision_Grid.md").write_text("""# Saloon station collision grid
 
 Map: `Maps/Saloon`
