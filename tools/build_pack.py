@@ -246,6 +246,7 @@ for _change in content["Changes"]:
     _target = _change.get("Target", "")
     if (_target.startswith("Characters/Dialogue/")
         or _target == "Data/Events/Saloon"
+        or _target == "Data/Shops"
         or _target == "Maps/Saloon"
         or _target.startswith("Maps/Town")):
         _change["When"] = dict(_SALOON_MODE)
@@ -256,9 +257,16 @@ _salon_changes = [
     if (change.get("Target") == "Maps/Saloon"
         or change.get("Target", "").startswith("Maps/Town")
         or change.get("Target") == "Data/Events/Saloon"
+        or change.get("Target") == "Data/Shops"
         or change.get("Target", "").startswith("Characters/Dialogue/"))
 ]
 assert _salon_changes, "No Saloon compatibility patches were generated"
+assert any(
+    change.get("Target") == "Data/Shops"
+    and "BentleyPlayz_MoreDrinks" in change.get("Entries", {})
+    and change.get("When") == _SALOON_MODE
+    for change in _salon_changes
+), "The custom drinks shop must only be registered while Saloon Compatibility is OFF"
 assert all(change.get("When") == _SALOON_MODE for change in _salon_changes), (
     "Every Saloon integration patch must require CafeMode=false (Gideon stays at the Saloon)"
 )
@@ -296,12 +304,14 @@ content["Changes"].append({
             "Size": {"X": 7, "Y": 3},
             "HumanDoor": {"X": 3, "Y": 2},
             "IndoorMap": "Shed2",
-            "IndoorMapType": "StardewValley.Shed"
+            "IndoorMapType": "StardewValley.Shed",
+            "BuildCondition": "{{BentleyPlayz.MoreDrinks/CafeMode}}, BUILDINGS_CONSTRUCTED All BentleyPlayz_MoreDrinks_Cafe 0 0 true"
         }
     }
 })
 assert content["Changes"][-1]["Entries"]["BentleyPlayz_MoreDrinks_Cafe"]["Texture"] == "Mods/{{ModId}}/CafeExterior"
 assert content["Changes"][-1]["Entries"]["BentleyPlayz_MoreDrinks_Cafe"]["IndoorMap"] == "Shed2"
+assert content["Changes"][-1]["Entries"]["BentleyPlayz_MoreDrinks_Cafe"]["BuildCondition"] == "{{BentleyPlayz.MoreDrinks/CafeMode}}, BUILDINGS_CONSTRUCTED All BentleyPlayz_MoreDrinks_Cafe 0 0 true"
 
 # Build-time guard: event scripts address NPCs by their INTERNAL id (the Data/Characters
 # key), never by display name. Fail the build if the Gus intro refers to Gideon by any

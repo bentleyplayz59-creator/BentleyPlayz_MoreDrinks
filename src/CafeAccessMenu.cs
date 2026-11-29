@@ -50,10 +50,25 @@ internal sealed partial class ModEntry
         this.cafeCompatibilityMode = enabled;
         this.Helper.Data.WriteSaveData(CafeModeKey, enabled ? "true" : "false");
         this.Helper.GameContent.InvalidateCache("Data/Buildings");
+        this.Helper.GameContent.InvalidateCache("Data/Shops");
         this.Helper.GameContent.InvalidateCache("Maps/Saloon");
         this.Helper.GameContent.InvalidateCache("Maps/Town");
+        this.Helper.GameContent.InvalidateCache("Maps/Town_spring");
+        this.Helper.GameContent.InvalidateCache("Maps/Town_summer");
+        this.Helper.GameContent.InvalidateCache("Maps/Town_fall");
+        this.Helper.GameContent.InvalidateCache("Maps/Town_winter");
         this.Helper.GameContent.InvalidateCache("Data/Events/Saloon");
-        this.Monitor.Log($"Cafe compatibility mode changed to {(enabled ? "ON" : "OFF")}. Leave and re-enter affected locations for map changes to reload.", LogLevel.Info);
+
+        // Reload the active map immediately so Content Patcher's updated mode
+        // conditions rebuild tile visuals and tile properties without a location re-entry.
+        GameLocation? currentLocation = Game1.currentLocation;
+        if (currentLocation is not null
+            && (currentLocation.NameOrUniqueName == "Saloon" || currentLocation.NameOrUniqueName == "Town"))
+        {
+            currentLocation.reloadMap();
+        }
+
+        this.Monitor.Log($"Cafe compatibility mode changed to {(enabled ? "ON" : "OFF")}.", LogLevel.Info);
         this.ApplyGideonLocation();
     }
 
@@ -102,8 +117,29 @@ internal sealed partial class ModEntry
             Game1.warpCharacter(gideon, indoors.NameOrUniqueName, new Vector2(9, 4));
     }
 
+    internal bool CafeExists()
+    {
+        // Game1 counts matching buildings across every buildable location in the world.
+        // Include unfinished buildings so a second blueprint can't be queued during construction.
+        return Game1.GetNumberBuildingsConstructed(CafeBuildingId, includeUnderConstruction: true) > 0;
+    }
+
     internal void OpenCafeBuilding(CafeAccessMenu parent)
     {
+        if (!this.CafeModeEnabled)
+        {
+            Game1.addHUDMessage(new HUDMessage("Enable Saloon Compatibility before building the Cafe.", 3));
+            Game1.playSound("cancel");
+            return;
+        }
+
+        if (this.CafeExists())
+        {
+            Game1.addHUDMessage(new HUDMessage("Only one More Drinks Cafe can exist in the world.", 3));
+            Game1.playSound("cancel");
+            return;
+        }
+
         // CarpenterMenu's placement flow assumes the player will return to the location
         // from which this menu was opened. Save that exact location and tile so placement
         // launched from the Options page can't strand the player in Robin's map/void.
@@ -111,7 +147,7 @@ internal sealed partial class ModEntry
         int returnTileX = (int)(Game1.player.Position.X / 64f);
         int returnTileY = (int)(Game1.player.Position.Y / 64f);
 
-        var menu = new CafePlacementMenu(Game1.builder_robin, Game1.getFarm());
+        var menu = new CafePlacementMenu(this, Game1.builder_robin, Game1.getFarm());
         var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
         var blueprintsField = typeof(CarpenterMenu).GetField("blueprints", flags);
         var blueprintIndexField = typeof(CarpenterMenu).GetField("currentBlueprintIndex", flags);
