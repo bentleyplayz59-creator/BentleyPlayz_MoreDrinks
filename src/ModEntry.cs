@@ -139,7 +139,9 @@ internal sealed partial class ModEntry : Mod
         else
             menu.exitThisMenu();
 
-        this.RestoreAfterCafeCarpenterMenu();
+        // exitThisMenu normally invokes exitFunction; use the fallback only if it didn't.
+        if (this.pendingCafeCarpenterMenu is not null)
+            this.RestoreAfterCafeCarpenterMenu();
     }
 
     private void RestoreAfterCafeCarpenterMenu()
