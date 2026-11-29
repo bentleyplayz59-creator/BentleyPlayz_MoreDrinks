@@ -209,9 +209,9 @@ content = {
 }
 content["Changes"].extend(gideon_npc.patches())
 
-# The default mode keeps every existing Saloon integration. When CafeMode is true,
-# the compatibility token suppresses all Saloon map, dialogue, and intro-event edits.
-_SALOON_MODE = {"BentleyPlayz.MoreDrinks/CafeMode": "false"}
+# Saloon Compatibility ON means the original Saloon integration is active.
+# Apply the door access, counter, dialogue, and intro-event patches only in that mode.
+_SALOON_MODE = {"BentleyPlayz.MoreDrinks/CafeMode": "true"}
 for _change in content["Changes"]:
     _target = _change.get("Target", "")
     if (_target.startswith("Characters/Dialogue/")
@@ -219,6 +219,34 @@ for _change in content["Changes"]:
         or _target == "Maps/Saloon"
         or _target.startswith("Maps/Town")):
         _change["When"] = dict(_SALOON_MODE)
+
+# Prevent the Saloon compatibility switch from silently regressing again.
+_salon_changes = [
+    change for change in content["Changes"]
+    if (change.get("Target") == "Maps/Saloon"
+        or change.get("Target", "").startswith("Maps/Town")
+        or change.get("Target") == "Data/Events/Saloon"
+        or change.get("Target", "").startswith("Characters/Dialogue/"))
+]
+assert _salon_changes, "No Saloon compatibility patches were generated"
+assert all(change.get("When") == _SALOON_MODE for change in _salon_changes), (
+    "Every Saloon integration patch must require CafeMode=true (Saloon Compatibility ON)"
+)
+assert any(
+    change.get("Target") == "Maps/Saloon"
+    and change.get("FromFile") == "assets/kiosk-overlay.tmx"
+    for change in _salon_changes
+), "The Saloon drinks counter overlay is missing from compatibility mode"
+assert any(
+    change.get("Target", "").startswith("Maps/Town")
+    and any(
+        tile.get("Position") == {"X": 45, "Y": 70}
+        and tile.get("Layer") == "Buildings"
+        and tile.get("SetProperties", {}).get("Action") == "Warp 14 24 Saloon"
+        for tile in change.get("MapTiles", [])
+    )
+    for change in _salon_changes
+), "The always-accessible Saloon entrance patch is missing from compatibility mode"
 
 # Register a Robin-built, free placeholder cafe using the vanilla Shed interior.
 # This is a new building entry; it does not alter vanilla Shed costs or blueprints.
