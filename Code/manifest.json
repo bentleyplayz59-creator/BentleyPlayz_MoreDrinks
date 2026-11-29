@@ -1,7 +1,7 @@
 {
   "Name": "BentleyPlayz More Drinks",
   "Author": "BentleyPlayz",
-  "Version": "1.0.4",
+  "Version": "1.0.5",
   "Description": "Adds 50 coffees and 50 teas, with custom buffs, a Saloon drink kiosk, and the HunnyBwat shoutout.",
   "UniqueID": "BentleyPlayz.MoreDrinks",
   "EntryDll": "BentleyPlayz.MoreDrinks.dll",
