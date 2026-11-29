@@ -22,9 +22,21 @@ jobs:
         with:
           dotnet-version: 6.0.x
 
-      - name: Set up SMAPI build environment
+      - name: Fetch SMAPI reference assemblies
         continue-on-error: true
-        uses: Pathoschild/SMAPI-ModBuildWorkflow/add-build-environment@v1
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: StardewModders/mod-reference-assemblies
+          ref: main
+          fetch-tags: false
+          fetch-depth: 1
+          path: __mod_ref_assemblies
+
+      - name: Install SMAPI reference assemblies
+        continue-on-error: true
+        run: |
+          mkdir --parents "$HOME/.steam/steam/steamapps/common"
+          mv __mod_ref_assemblies "$HOME/.steam/steam/steamapps/common/Stardew Valley"
 
       - name: Restore and compile the SMAPI DLL
         run: |
@@ -61,7 +73,7 @@ jobs:
           assert im.size == (112, 128), im.size
           van = Image.open("reference-assets/Buildings_Big Shed.png").convert("RGBA")
           assert im.convert("RGBA").tobytes() != van.tobytes(), "CafeExterior.png is still the vanilla shed"
-          print("::notice::CafeExterior.png redesigned, size", im.size, "sha256", hashlib.sha256(open(p, "rb").read()).hexdigest())
+          print("CafeExterior.png redesigned, size", im.size, "sha256", hashlib.sha256(open(p, "rb").read()).hexdigest())
           PY
 
       - name: Assemble installable SMAPI mod and Content Patcher pack
@@ -81,19 +93,19 @@ jobs:
             release/BentleyPlayz_MoreDrinks_Content/assets/kiosk-overlay.tmx \
             release/BentleyPlayz_MoreDrinks_Content/Saloon_Collision_Grid.md; do
             if [ -f "$f" ]; then
-              echo "::notice::Found packaged file: $f"
+              echo "Found packaged file: $f"
             else
               echo "::error::Missing packaged file: $f"
               false
             fi
           done
           DLL_COUNT=$(find release -name '*.dll' | wc -l)
-          echo "::notice::Packaged DLL count: $DLL_COUNT"
+          echo "Packaged DLL count: $DLL_COUNT"
           if [ "$DLL_COUNT" -ne 1 ]; then
             echo "::error::Expected exactly one DLL in release, found $DLL_COUNT"
             false
           fi
-          echo "::notice::Packaging file checks passed; generated Content Patcher data was validated by tools/build_pack.py."
+          echo "Packaging file checks passed; generated Content Patcher data was validated by tools/build_pack.py."
       - name: Upload installable mod folder as artifact
         uses: actions/upload-artifact@v7.0.2
         with:
