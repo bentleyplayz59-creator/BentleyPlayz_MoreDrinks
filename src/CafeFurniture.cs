@@ -67,11 +67,9 @@ internal sealed partial class ModEntry
 
         foreach (CafeFurniturePlacement placement in CafeFurnitureLayout)
         {
-            bool alreadyPlaced = location.furniture.Any(furniture =>
+            Furniture? existing = location.furniture.FirstOrDefault(furniture =>
                 furniture.modData.TryGetValue(CafeFurnitureMarker, out string existingKey)
                 && existingKey == placement.Key);
-            if (alreadyPlaced)
-                continue;
 
             try
             {
@@ -80,7 +78,7 @@ internal sealed partial class ModEntry
                     .SetPlacement(placement.X, placement.Y, placement.Rotation);
 
                 Rectangle bounds = furniture.GetBoundingBox();
-                if (!this.IsSafeCafeFurnitureBounds(location, bounds, placement.Key))
+                if (!this.IsSafeCafeFurnitureBounds(location, bounds, placement.Key, existing))
                 {
                     this.Monitor.Log(
                         $"Skipped café furniture '{placement.Key}' ({placement.QualifiedItemId}) at ({placement.X},{placement.Y}); its actual collision bounds overlap a protected or occupied area.",
@@ -89,6 +87,8 @@ internal sealed partial class ModEntry
                 }
 
                 furniture.modData[CafeFurnitureMarker] = placement.Key;
+                if (existing is not null)
+                    location.furniture.Remove(existing);
                 location.furniture.Add(furniture);
                 this.Monitor.Log(
                     $"Placed vanilla café furniture '{placement.QualifiedItemId}' ({placement.Key}) at ({placement.X},{placement.Y}).",
@@ -110,7 +110,7 @@ internal sealed partial class ModEntry
             && ReferenceEquals(building.GetIndoors(), location));
     }
 
-    private bool IsSafeCafeFurnitureBounds(GameLocation location, Rectangle bounds, string key)
+    private bool IsSafeCafeFurnitureBounds(GameLocation location, Rectangle bounds, string key, Furniture? ignoredFurniture = null)
     {
         if (bounds.Width <= 0 || bounds.Height <= 0)
             return false;
@@ -129,7 +129,7 @@ internal sealed partial class ModEntry
         if (top <= 8 && bottom >= 8)
             return false;
 
-        if (location.furniture.Any(existing => existing.GetBoundingBox().Intersects(bounds)))
+        if (location.furniture.Any(existing => !ReferenceEquals(existing, ignoredFurniture) && existing.GetBoundingBox().Intersects(bounds)))
             return false;
         if (location.objects.Values.Any(existing => existing.GetBoundingBox().Intersects(bounds)))
             return false;
