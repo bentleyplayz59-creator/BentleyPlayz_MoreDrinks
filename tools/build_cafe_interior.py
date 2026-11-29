@@ -24,8 +24,16 @@ MAP_NAME = "BentleyPlayz_MoreDrinks_CafeInterior"
 # Left end 918 (cap) + 950 (front); top 919 (Front); front panel 951 (Buildings);
 # right end 894 (cap) + 951 (front). All tiles come from townInterior (first tileset).
 # Do NOT repoint the second tileset: Shed2's border cells use its ids and must stay blank.
-# Counter spans the full checkered bay (x4..14); Gideon stands at (9, 4), its centre.
+# Counter spans the full checkered bay (x4..14); Gideon stands at (9, 5), directly behind its centre.
+# GIDEON_TILE must match CafeGideonTileX/Y in src/CafeAccessMenu.cs.
 LEFT, RIGHT = 4, 14
+GIDEON_TILE = (9, 5)
+# Shop the counter opens: the same unlimited-stock More Drinks shop as the Saloon kiosk (same action
+# string, same Data/Shops id). Gus's vanilla "Saloon" shop is never touched. Customers stand at y8
+# facing up, so the action lives on the counter front panel row (Buildings layer, y7).
+SHOP_ID = "BentleyPlayz_MoreDrinks"
+SHOP_ACTION = "OpenShop " + SHOP_ID + " none"
+ACTION_ROW = 7
 CAP_L, FRONT_L, TOP, PANEL, CAP_R, FRONT_R = 918, 950, 919, 951, 894, 951
 
 def counter_tiles():
@@ -116,7 +124,7 @@ def check_walkable(root):
         if (x, y) in open_tiles and (x, y) not in seen:
             seen.add((x, y))
             todo += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
-    assert seen == open_tiles and (9, 4) in seen, "counter blocks part of the cafe"
+    assert seen == open_tiles and GIDEON_TILE in seen, "counter blocks part of the cafe"
     assert all((x, y) in open_tiles for x in range(1, 18) for y in range(8, 16)), "customer floor not clear"
 
 def apply(content_dir):
@@ -129,9 +137,34 @@ def apply(content_dir):
              if c.get("Target") == "Data/Buildings" and CAFE in c.get("Entries", {})]
     assert len(cafes) == 1 and cafes[0]["IndoorMap"] == "Shed2", "unexpected cafe data"
     cafes[0]["IndoorMap"] = MAP_NAME
+    # build_pack.py registers the drinks shop (Data/Shops id BentleyPlayz_MoreDrinks) only while
+    # Saloon Compatibility is OFF (the Saloon kiosk). The Cafe counter needs it in ON mode too, so
+    # register it unconditionally here. It keeps its own id: Gus's vanilla "Saloon" shop is untouched.
+    gated = lambda c: (c.get("Target", "").startswith(("Maps/Town", "Characters/Dialogue/"))
+                       or c.get("Target") in ("Maps/Saloon", "Data/Events/Saloon"))
+    gated_before = [c for c in content["Changes"] if gated(c)]
+    assert gated_before and all("When" in c for c in gated_before), "Saloon patches lost their gating"
+    shops = [c for c in content["Changes"] if c.get("Target") == "Data/Shops"]
+    assert len(shops) == 1 and set(shops[0]["Entries"]) == {SHOP_ID}, "unexpected shop patches"
+    shops[0].pop("When", None)
+    shops[0].pop("Update", None)
+    shops[0]["LogName"] = "Add all drinks to the More Drinks shop with unlimited stock (Cafe counter and Saloon kiosk)"
     content["Changes"].append({
         "LogName": "Load the cafe interior (walls and flooring)", "Action": "Load",
         "Target": "Maps/" + MAP_NAME, "FromFile": "assets/cafe-interior.tmx"})
+    # The counter opens the existing shop: same action string as the Saloon kiosk. Tile properties
+    # can't be stored per tile in a TMX, so they are applied with EditMap after the Load above.
+    counter = counter_tiles()
+    assert all(("Buildings", x, ACTION_ROW) in counter for x in range(LEFT, RIGHT + 1)), "counter row mismatch"
+    content["Changes"].append({
+        "LogName": "Make the cafe service counter open the More Drinks shop",
+        "Action": "EditMap", "Target": "Maps/" + MAP_NAME,
+        "MapTiles": [{"Position": {"X": x, "Y": ACTION_ROW}, "Layer": "Buildings",
+                      "SetProperties": {"Action": SHOP_ACTION}} for x in range(LEFT, RIGHT + 1)]})
+    # Post-conditions: shop is unconditional, Saloon patches stay gated, nothing else was removed.
+    shops = [c for c in content["Changes"] if c.get("Target") == "Data/Shops"]
+    assert len(shops) == 1 and "When" not in shops[0] and "Update" not in shops[0]
+    assert [c for c in content["Changes"] if gated(c)] == gated_before, "Saloon patches changed"
     path.write_text(json.dumps(content, indent=2, ensure_ascii=False), encoding="utf-8")
 
 if __name__ == "__main__":
