@@ -36,7 +36,7 @@ GIDEON_TILE = (9, 6)
 # 3x4-tile strip appended below the 272x256 cafe canvas: sheet rows 16..19, columns 0..2.
 SHEET_W, ART_H, SHEET_H = 272, 256, 320
 STRIP_ROW0 = ART_H // 16          # first sheet row of the furniture strip (16)
-SET_ORIGINS = (3, 13)             # left tile column of each 3-wide set: mirrored about the x=9 aisle (sets span x3..5 and x13..15)
+SET_ORIGINS = (2, 14)             # shifted one more tile outward: left set spans x2..4, right set x14..16, mirrored about x=9
 SET_Y = 10                        # top tile row of each 4-tall set (rows 10..13); rows 8-9 and 14-15 stay open
 
 # Sittable stools: Data/ChairTiles is keyed by "<tilesheet file name>/<tile x>/<tile y>" on the sheet.

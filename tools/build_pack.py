@@ -296,6 +296,55 @@ assert any(
     for change in _salon_changes
 ), "The always-accessible Saloon entrance patch is missing from compatibility mode"
 
+
+# Cafe mode (Saloon Compatibility ON) has its own Gus storyline. Keep these patches
+# separate from the Saloon-mode content above: the two sets of dialogue/events are exclusive.
+_CAFE_MODE = {"BentleyPlayz.MoreDrinks/CafeMode": "true"}
+_CAFE_STORY_DIALOGUE = {
+    "Gus": "It's been a long time since I've had a restaurant of my own. I wasn't sure I'd get another chance. You built this place for me? I don't know how to thank you. I'll make it a welcoming home for everyone.$h",
+    "Abigail": "Gus is getting a restaurant of his own? After being away for so long, he must be thrilled to have a place to come back to.",
+    "Caroline": "It's wonderful that Gus has a restaurant of his own again. The town has missed having him around.$h",
+    "Emily": "A fresh start for Gus! I hope his new restaurant is filled with warmth, good food, and happy people.$h",
+    "Evelyn": "I think it's very kind that you built a restaurant for Gus. Everyone deserves a place where they feel welcome.",
+    "Lewis": "Gus has returned after a long absence, and the new restaurant will give him a place of his own. It's a generous thing you've done.",
+    "Robin": "I heard you built a restaurant for Gus. It's a lovely building, and I hope it brings him many happy years.",
+    "Shane": "Gus is back, huh? Good. Pelican Town could use another place where people can sit down and feel at home."
+}
+for _npc, _line in _CAFE_STORY_DIALOGUE.items():
+    content["Changes"].append({
+        "LogName": f"Add Cafe-mode return story dialogue for {_npc}",
+        "Action": "EditData",
+        "Target": f"Characters/Dialogue/{_npc}",
+        "Entries": {"Saloon_Entry": _line},
+        "When": dict(_CAFE_MODE)
+    })
+
+# The Cafe-mode scene is eligible only after the player has actually built the Cafe.
+# It plays in the Saloon on the first visit, introducing Gus's return and his new restaurant.
+_CAFE_STORY_EVENT_ID = "BentleyPlayz_MoreDrinks_CafeStory"
+_CAFE_STORY_EVENT = (
+    'continue/16 18/farmer 14 21 2 Gus 18 18 2/skippable/'
+    'pause 500/faceDirection Gus 2/faceDirection farmer 0/'
+    'speak Gus "It has been a long time since I had a restaurant of my own in Pelican Town."/'
+    'pause 500/speak Gus "I wasn\'t sure I would get the chance to come back and run a place again."/'
+    'pause 500/speak Gus "Then I heard what you did. You built a restaurant for me?"/'
+    'pause 500/speak Gus "Thank you. I want this to be a place where everyone feels welcome."/'
+    'pause 500/speak Gus "Gideon can keep helping with the drinks while I take care of the restaurant. We will make a good team."/'
+    'pause 500/speak Gus "I am looking forward to seeing this place full of familiar faces again."/end'
+)
+content["Changes"].append({
+    "LogName": "Play the Cafe-mode Gus return and restaurant welcome scene after the Cafe is built",
+    "Action": "EditData",
+    "Target": "Data/Events/Saloon",
+    "Entries": {
+        f"{_CAFE_STORY_EVENT_ID}/Time 600 2600/!SawEvent {_CAFE_STORY_EVENT_ID}/BUILDINGS_CONSTRUCTED All BentleyPlayz_MoreDrinks_Cafe 1 0 true": _CAFE_STORY_EVENT
+    },
+    "When": dict(_CAFE_MODE)
+})
+assert len(_CAFE_STORY_DIALOGUE) == 8
+assert all(c.get("When") == _CAFE_MODE for c in content["Changes"] if c.get("LogName", "").startswith("Add Cafe-mode return story dialogue"))
+assert any(c.get("Target") == "Data/Events/Saloon" and c.get("When") == _CAFE_MODE and any(k.startswith(_CAFE_STORY_EVENT_ID + "/") for k in c.get("Entries", {})) for c in content["Changes"])
+
 # Register a Robin-built, free Big Shed cafe. This uses the vanilla Big Shed
 # exterior and its larger Shed2 interior without modifying vanilla building costs.
 content["Changes"].append({
@@ -337,7 +386,7 @@ assert "speak Gideon " not in _intro and "faceDirection Gideon " not in _intro, 
 
 manifest = {
  "Name":"BentleyPlayz More Drinks - Content",
- "Author":"BentleyPlayz","Version":"1.0.4",
+ "Author":"BentleyPlayz","Version":"1.0.8",
  "Description":"Content Patcher content for 50 coffees, 50 teas, the cafe building, and optional Saloon integration.",
  "UniqueID":"BentleyPlayz.MoreDrinks.Content",
  "Dependencies":[{"UniqueID":"BentleyPlayz.MoreDrinks","IsRequired":True}],
