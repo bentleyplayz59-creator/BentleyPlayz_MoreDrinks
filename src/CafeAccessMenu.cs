@@ -315,75 +315,11 @@ internal sealed partial class ModEntry
             return;
         }
 
-        GameLocation? mountain = Game1.getLocationFromName("Mountain");
-        var robinShopWarp = mountain?.warps.FirstOrDefault(
-            warp => string.Equals(warp.TargetName, "ScienceHouse", StringComparison.Ordinal));
-
-        // Prefer the real Mountain entrance. If map data from another mod changed or
-        // removed that warp, Robin's live location is a safe fallback because the
-        // availability check above already confirmed she is inside ScienceHouse.
-        string destinationName;
-        int destinationX;
-        int destinationY;
-        if (robinShopWarp is not null)
-        {
-            destinationName = "ScienceHouse";
-            destinationX = robinShopWarp.TargetX;
-            destinationY = robinShopWarp.TargetY;
-            this.Monitor.Log("Found Robin's Carpenter Shop entrance warp; using its destination.", LogLevel.Trace);
-        }
-        else
-        {
-            GameLocation? robinLocation = robin?.currentLocation;
-            if (robinLocation is null || robinLocation.NameOrUniqueName != "ScienceHouse")
-            {
-                Game1.addHUDMessage(new HUDMessage(
-                    "Robin is no longer at her shop. No changes were made to the Cafe.",
-                    3));
-                Game1.playSound("cancel");
-                this.Monitor.Log("Entrance warp was missing and Robin was no longer in ScienceHouse; teleport cancelled.", LogLevel.Warn);
-                return;
-            }
-
-            // NPC positions are pixel coordinates; convert them to map tile coordinates.
-            int robinTileX = (int)(robin.Position.X / 64f);
-            int robinTileY = (int)(robin.Position.Y / 64f);
-            Vector2[] adjacentTiles =
-            {
-                new Vector2(robinTileX + 1, robinTileY),
-                new Vector2(robinTileX - 1, robinTileY),
-                new Vector2(robinTileX, robinTileY + 1),
-                new Vector2(robinTileX, robinTileY - 1)
-            };
-            Vector2? arrivalTile = null;
-            foreach (Vector2 candidate in adjacentTiles)
-            {
-                if (robinLocation.isTilePassable(
-                    new xTile.Dimensions.Location((int)candidate.X, (int)candidate.Y),
-                    Game1.viewport))
-                {
-                    arrivalTile = candidate;
-                    break;
-                }
-            }
-
-            if (arrivalTile is null)
-            {
-                Game1.addHUDMessage(new HUDMessage(
-                    "Couldn't find a safe spot beside Robin. No changes were made to the Cafe.",
-                    3));
-                Game1.playSound("cancel");
-                this.Monitor.Log("Entrance warp was missing and no passable adjacent tile beside Robin was found; teleport cancelled.", LogLevel.Warn);
-                return;
-            }
-
-            destinationName = robinLocation.NameOrUniqueName;
-            destinationX = (int)arrivalTile.Value.X;
-            destinationY = (int)arrivalTile.Value.Y;
-            this.Monitor.Log(
-                $"Mountain entrance warp was missing; using adjacent fallback tile ({destinationX}, {destinationY}) beside Robin.",
-                LogLevel.Warn);
-        }
+        // Always arrive at the fixed public shop entrance tile. Never use Robin's
+        // live position or a fallback tile, which could place the player in her bedroom.
+        const string destinationName = "ScienceHouse";
+        const int destinationX = 8;
+        const int destinationY = 20;
 
         // The mod must never remove the building itself. Send the player to Robin;
         // vanilla's CarpenterMenu is the safe, supported way to demolish buildings.
