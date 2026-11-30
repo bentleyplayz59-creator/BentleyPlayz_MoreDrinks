@@ -30,11 +30,6 @@ internal sealed partial class ModEntry
     private const int CafeGideonTileX = 9;
     private const int CafeGideonTileY = 6;
     private readonly HashSet<OptionsPage> cafeButtonPages = new();
-    private Building? pendingCafeDeletion;
-    private Farm? pendingCafeDeletionFarm;
-    private CafeAccessMenu? pendingCafeDeletionParent;
-    private GameLocation? pendingCafeDeletionSourceLocation;
-    private bool pendingCafeDeletionReady;
 
     private void RegisterCafeModeToken()
     {
@@ -264,154 +259,43 @@ internal sealed partial class ModEntry
 
     internal void OpenCafeDeleteConfirmation(CafeAccessMenu parent)
     {
+        if (!Context.IsWorldReady)
+            return;
+
         Farm farm = Game1.getFarm();
         Building? cafe = farm.buildings.FirstOrDefault(
             building => building.buildingType.Value == CafeBuildingId);
         if (cafe is null)
         {
-            Game1.addHUDMessage(new HUDMessage("There is no More Drinks Cafe on this farm to delete.", 3));
+            Game1.addHUDMessage(new HUDMessage("There is no More Drinks Cafe on this farm.", 3));
             Game1.playSound("cancel");
             return;
         }
         if (cafe.daysOfConstructionLeft.Value > 0 || cafe.daysUntilUpgrade.Value > 0)
         {
-            Game1.addHUDMessage(new HUDMessage("The Cafe can't be deleted while it is being built or upgraded.", 3));
+            Game1.addHUDMessage(new HUDMessage("The Cafe must finish construction and upgrades before Robin can demolish it.", 3));
             Game1.playSound("cancel");
             return;
         }
 
-        Game1.currentLocation.createQuestionDialogue(
-            "Delete the More Drinks Cafe? This permanently removes the building and everything inside it.",
-            new[]
-            {
-                new Response("Yes", "Delete Cafe"),
-                new Response("No", "Keep Cafe")
-            },
-            (Farmer who, string answer) =>
-            {
-                if (!string.Equals(answer, "Yes", StringComparison.Ordinal))
-                {
-                    Game1.activeClickableMenu = parent;
-                    return;
-                }
-
-                Building? confirmedCafe = farm.buildings.FirstOrDefault(
-                    building => building.buildingType.Value == CafeBuildingId);
-                if (confirmedCafe is null
-                    || confirmedCafe.daysOfConstructionLeft.Value > 0
-                    || confirmedCafe.daysUntilUpgrade.Value > 0)
-                {
-                    Game1.addHUDMessage(new HUDMessage("The Cafe could not be deleted because its state changed.", 3));
-                    Game1.playSound("cancel");
-                    Game1.activeClickableMenu = parent;
-                    return;
-                }
-
-                // Always move the farmer to Robin's Carpenter Shop before deleting the
-                // farm building. Removing a building while the farmer is still on the farm
-                // can stall the game while its location/interior is being unloaded.
-                GameLocation? mountain = Game1.getLocationFromName("Mountain");
-                var robinShopWarp = mountain?.warps.FirstOrDefault(
-                    warp => warp.TargetName == "ScienceHouse");
-                if (robinShopWarp is null)
-                {
-                    Game1.addHUDMessage(new HUDMessage("Couldn't find Robin's Carpenter Shop entrance. The Cafe was not deleted.", 3));
-                    Game1.playSound("cancel");
-                    Game1.activeClickableMenu = parent;
-                    return;
-                }
-
-                this.pendingCafeDeletion = confirmedCafe;
-                this.pendingCafeDeletionFarm = farm;
-                this.pendingCafeDeletionParent = parent;
-                this.pendingCafeDeletionSourceLocation = Game1.currentLocation;
-                this.pendingCafeDeletionReady = Game1.currentLocation.NameOrUniqueName == "ScienceHouse";
-                Game1.activeClickableMenu = null;
-
-                if (this.pendingCafeDeletionReady)
-                {
-                    this.Monitor.Log("Player is already at Robin's Carpenter Shop; Cafe deletion queued for the next game-update tick.", LogLevel.Info);
-                    return;
-                }
-
-                this.Monitor.Log(
-                    $"Cafe deletion queued: warping the player from {Game1.currentLocation.NameOrUniqueName} to Robin's Carpenter Shop ({robinShopWarp.TargetX}, {robinShopWarp.TargetY}) before removal.",
-                    LogLevel.Info);
-                Game1.warpFarmer("ScienceHouse", robinShopWarp.TargetX, robinShopWarp.TargetY, false);
-            });
-    }
-
-    internal void CompletePendingCafeDeletion(GameLocation oldLocation, GameLocation arrivedLocation)
-    {
-        if (this.pendingCafeDeletion is null || this.pendingCafeDeletionFarm is null
-            || this.pendingCafeDeletionReady || this.pendingCafeDeletionSourceLocation is null)
-            return;
-
-        GameLocation sourceLocation = this.pendingCafeDeletionSourceLocation;
-        if (!ReferenceEquals(oldLocation, sourceLocation)
-            && oldLocation.NameOrUniqueName != sourceLocation.NameOrUniqueName)
-            return;
-
-        if (arrivedLocation.NameOrUniqueName != "ScienceHouse")
-            return;
-
-        // Don't remove a building during the warp event itself. The next UpdateTicked
-        // callback processes the queued deletion after the player reaches Robin's shop.
-        this.pendingCafeDeletionReady = true;
-        this.Monitor.Log("Warp to Robin's Carpenter Shop completed; Cafe deletion queued for the next game-update tick.", LogLevel.Trace);
-    }
-
-    internal void ProcessPendingCafeDeletion()
-    {
-        if (!this.pendingCafeDeletionReady)
-            return;
-
-        Building? cafe = this.pendingCafeDeletion;
-        Farm? farm = this.pendingCafeDeletionFarm;
-        CafeAccessMenu? parent = this.pendingCafeDeletionParent;
-
-        this.pendingCafeDeletion = null;
-        this.pendingCafeDeletionFarm = null;
-        this.pendingCafeDeletionParent = null;
-        this.pendingCafeDeletionSourceLocation = null;
-        this.pendingCafeDeletionReady = false;
-
-        if (cafe is null || farm is null
-            || !farm.buildings.Contains(cafe)
-            || cafe.daysOfConstructionLeft.Value > 0
-            || cafe.daysUntilUpgrade.Value > 0)
+        GameLocation? mountain = Game1.getLocationFromName("Mountain");
+        var robinShopWarp = mountain?.warps.FirstOrDefault(
+            warp => warp.TargetName == "ScienceHouse");
+        if (robinShopWarp is null)
         {
-            Game1.addHUDMessage(new HUDMessage("The Cafe could not be deleted because its state changed before removal.", 3));
+            Game1.addHUDMessage(new HUDMessage("Couldn't find Robin's Carpenter Shop entrance. No changes were made to the Cafe.", 3));
             Game1.playSound("cancel");
-            Game1.activeClickableMenu = parent;
             return;
         }
 
-        this.DeleteCafeBuilding(farm, cafe, parent);
-    }
-
-    private void DeleteCafeBuilding(Farm farm, Building cafe, CafeAccessMenu? parent)
-    {
-        // Remove only this mod's Cafe; all other farm buildings remain untouched.
-        farm.buildings.Remove(cafe);
-
-        // Preserve automatic fallback while the conflicting Saloon map is still active.
-        // Otherwise restore the normal Saloon integration after removing the Cafe.
-        if (this.saloonConflictDetected)
-        {
-            this.ApplyGideonLocation();
-            Game1.addHUDMessage(new HUDMessage("The More Drinks Cafe has been removed. Saloon conflict fallback remains enabled.", 2));
-            this.Monitor.Log("Cafe removed; retained Cafe/shed mode because the Saloon map conflict is still flagged.", LogLevel.Info);
-        }
-        else
-        {
-            this.SetCafeMode(false);
-            Game1.addHUDMessage(new HUDMessage("The More Drinks Cafe has been removed. Saloon Compatibility is now ON.", 2));
-        }
-
-        Game1.playSound("axchop");
-        this.Monitor.Log("The player deleted the completed More Drinks Cafe from the farm.", LogLevel.Info);
-        Game1.activeClickableMenu = parent;
+        // The mod must never remove the building itself. Send the player to Robin;
+        // vanilla's CarpenterMenu is the safe, supported way to demolish buildings.
+        Game1.activeClickableMenu = null;
+        Game1.warpFarmer("ScienceHouse", robinShopWarp.TargetX, robinShopWarp.TargetY, false);
+        Game1.addHUDMessage(new HUDMessage(
+            "At Robin's Carpenter Shop: if Robin is there, use her construction menu to demolish the Cafe. This mod will not delete it automatically.",
+            2));
+        this.Monitor.Log("Sent the player to Robin's Carpenter Shop to demolish the Cafe through the vanilla CarpenterMenu. No automatic deletion was performed.", LogLevel.Info);
     }
 
     internal void OpenCafeBuilding(CafeAccessMenu parent)
@@ -526,7 +410,7 @@ internal sealed class CafeAccessMenu : IClickableMenu
     private int horizontalPadding = 24;
     private const int ButtonHeight = 46;
     private const string Description = "ON keeps the Saloon active with the drinks counter. Turn this OFF to enable the buildable Cafe, its placement and moving options, and the Cafe storyline.";
-    private const string Footer = "The Cafe takes one in-game day to build. Deleting it also removes everything placed inside.";
+    private const string Footer = "The Cafe takes one in-game day to build. Use Delete Cafe to visit Robin; demolish it through her construction menu.";
 
     private readonly ModEntry mod;
     private readonly ClickableComponent toggleButton;
