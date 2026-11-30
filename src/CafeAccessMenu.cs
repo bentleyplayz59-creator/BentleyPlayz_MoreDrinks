@@ -31,6 +31,8 @@ internal sealed partial class ModEntry
 
     private void RegisterCafeModeToken()
     {
+        GameStateQuery.Register("BENTLEYPLAYZ_MORE_DRINKS_CAFE_MODE", (query, context) => this.CafeModeEnabled);
+
         var api = this.Helper.ModRegistry.GetApi<IContentPatcherApi>("Pathoschild.ContentPatcher");
         if (api is null)
         {
@@ -56,7 +58,7 @@ internal sealed partial class ModEntry
     // Content Patcher only re-reads mod-provided tokens during its own context updates
     // (day start, location/time change). Without this, a toggle leaves its patches evaluated
     // against the OLD value, so the Saloon map is rebuilt with the stale counter overlay.
-    internal void SetCafeMode(bool enabled)
+    internal void SetCafeMode(bool enabled, bool automaticFallback = false)
     {
         this.cafeCompatibilityMode = enabled;
         this.Helper.Data.WriteSaveData(CafeModeKey, enabled ? "true" : "false");
@@ -75,19 +77,30 @@ internal sealed partial class ModEntry
         this.Helper.GameContent.InvalidateCache("Data/Events/Saloon");
 
         this.cafeMapRefreshPending = true;
-        Game1.addHUDMessage(new HUDMessage(
-            enabled
+        string message = automaticFallback
+            ? "More Drinks detected that the Saloon counter map patch did not apply. Saloon Compatibility was turned OFF automatically; Cafe/shed building mode is now enabled."
+            : enabled
                 ? "Saloon Compatibility is OFF. Cafe building and moving are now enabled."
-                : "Saloon Compatibility is ON. The Saloon is active; toggle it OFF to build or move the Cafe.",
-            2));
+                : "Saloon Compatibility is ON. The Saloon is active; toggle it OFF to build or move the Cafe.";
+        Game1.addHUDMessage(new HUDMessage(message, 2));
+        Game1.chatBox?.addMessage(message, Color.Yellow);
 
-        this.Monitor.Log($"Cafe compatibility mode changed to {(enabled ? "ON" : "OFF")}.", LogLevel.Info);
+        this.Monitor.Log(
+            automaticFallback
+                ? message
+                : $"Cafe compatibility mode changed to {(enabled ? "ON" : "OFF")}.",
+            automaticFallback ? LogLevel.Warn : LogLevel.Info);
         this.ApplyGideonLocation();
     }
 
     private bool cafeMapRefreshPending;
 
     private void OnCafeModeTimeChanged(object? sender, TimeChangedEventArgs e)
+    {
+        this.ScheduleCafeMapRefresh();
+    }
+
+    private void ScheduleCafeMapRefresh()
     {
         if (!this.cafeMapRefreshPending)
             return;
@@ -100,6 +113,20 @@ internal sealed partial class ModEntry
                 return;
 
             this.Helper.Events.GameLoop.UpdateTicked -= ReloadAfterContentPatcher;
+
+            // Re-invalidate after Content Patcher has refreshed its custom-token context.
+            this.Helper.GameContent.InvalidateCache("Data/Buildings");
+            this.Helper.GameContent.InvalidateCache("Data/Shops");
+            this.Helper.GameContent.InvalidateCache("Maps/Saloon");
+            this.Helper.GameContent.InvalidateCache("Maps/Town");
+            this.Helper.GameContent.InvalidateCache("Maps/Town_spring");
+            this.Helper.GameContent.InvalidateCache("Maps/Town_summer");
+            this.Helper.GameContent.InvalidateCache("Maps/Town_fall");
+            this.Helper.GameContent.InvalidateCache("Maps/Town_winter");
+            this.Helper.GameContent.InvalidateCache("Data/Events/Saloon");
+            this.Helper.GameContent.InvalidateCache("Characters/Dialogue/BentleyPlayz_Gideon");
+            this.Helper.GameContent.InvalidateCache("Characters/Dialogue/Gus");
+
             GameLocation? currentLocation = Game1.currentLocation;
             if (currentLocation is not null
                 && (currentLocation.NameOrUniqueName == "Saloon" || currentLocation.NameOrUniqueName == "Town"))
@@ -111,9 +138,58 @@ internal sealed partial class ModEntry
                         : "More Drinks counter restored in the Saloon.",
                     2));
             }
+
+            this.ApplyGideonLocation();
+            if (!this.CafeModeEnabled && currentLocation?.NameOrUniqueName == "Saloon")
+                this.ScheduleSaloonMapValidation(8);
         }
 
         this.Helper.Events.GameLoop.UpdateTicked += ReloadAfterContentPatcher;
+    }
+
+    internal void ValidateSaloonMap()
+    {
+        if (!Context.IsWorldReady || this.CafeModeEnabled)
+            return;
+
+        GameLocation? location = Game1.currentLocation;
+        if (location is null || location.NameOrUniqueName != "Saloon")
+            return;
+
+        try
+        {
+            const string sheetId = "z_bentley_more_drinks_station";
+            var front = location.Map.GetLayer("Front");
+            var buildings = location.Map.GetLayer("Buildings");
+            var frontLeft = front.Tiles[16, 18];
+            var frontRight = front.Tiles[17, 18];
+            var buildingLeft = buildings.Tiles[16, 19];
+            var buildingRight = buildings.Tiles[17, 19];
+
+            bool hasCounter = frontLeft is not null
+                && frontLeft.TileSheet.Id == sheetId && frontLeft.TileIndex == 0
+                && frontRight is not null
+                && frontRight.TileSheet.Id == sheetId && frontRight.TileIndex == 1
+                && buildingLeft is not null
+                && buildingLeft.TileSheet.Id == sheetId && buildingLeft.TileIndex == 2
+                && buildingRight is not null
+                && buildingRight.TileSheet.Id == sheetId && buildingRight.TileIndex == 3;
+
+            if (hasCounter)
+            {
+                this.Monitor.Log("Saloon map validation passed: the complete More Drinks counter overlay is present.", LogLevel.Trace);
+                return;
+            }
+
+            this.Monitor.Log(
+                "Saloon map validation failed: one or more expected More Drinks counter tiles are missing or were replaced. Switching to Cafe/shed mode.",
+                LogLevel.Warn);
+            this.SetCafeMode(true, automaticFallback: true);
+        }
+        catch (Exception ex)
+        {
+            this.Monitor.Log($"Couldn't inspect the loaded Saloon map for the More Drinks counter: {ex}", LogLevel.Warn);
+        }
     }
 
     private void InjectCafeOptionsButton()

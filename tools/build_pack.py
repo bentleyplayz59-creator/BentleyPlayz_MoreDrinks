@@ -388,14 +388,14 @@ content["Changes"].append({
             "HumanDoor": {"X": 3, "Y": 2},
             "IndoorMap": "Shed2",
             "IndoorMapType": "StardewValley.Shed",
-            "BuildCondition": "{{BentleyPlayz.MoreDrinks/CafeMode}}, BUILDINGS_CONSTRUCTED All BentleyPlayz_MoreDrinks_Cafe 0 0 true"
+            "BuildCondition": "BENTLEYPLAYZ_MORE_DRINKS_CAFE_MODE, BUILDINGS_CONSTRUCTED All BentleyPlayz_MoreDrinks_Cafe 0 0 true"
         }
     }
 })
 assert content["Changes"][-1]["Entries"]["BentleyPlayz_MoreDrinks_Cafe"]["Texture"] == "Mods/{{ModId}}/CafeExterior"
 assert content["Changes"][-1]["Entries"]["BentleyPlayz_MoreDrinks_Cafe"]["IndoorMap"] == "Shed2"
 assert content["Changes"][-1]["Entries"]["BentleyPlayz_MoreDrinks_Cafe"]["BuildDays"] == 1
-assert content["Changes"][-1]["Entries"]["BentleyPlayz_MoreDrinks_Cafe"]["BuildCondition"] == "{{BentleyPlayz.MoreDrinks/CafeMode}}, BUILDINGS_CONSTRUCTED All BentleyPlayz_MoreDrinks_Cafe 0 0 true"
+assert content["Changes"][-1]["Entries"]["BentleyPlayz_MoreDrinks_Cafe"]["BuildCondition"] == "BENTLEYPLAYZ_MORE_DRINKS_CAFE_MODE, BUILDINGS_CONSTRUCTED All BentleyPlayz_MoreDrinks_Cafe 0 0 true"
 
 # Build-time guard: event scripts address NPCs by their INTERNAL id (the Data/Characters
 # key), never by display name. Fail the build if the Gus intro refers to Gideon by any
@@ -409,6 +409,9 @@ assert f"faceDirection {gideon_npc.NPC_ID} 2/" in _intro
 assert f"speak {gideon_npc.NPC_ID} " in _intro
 assert "speak Gideon " not in _intro and "faceDirection Gideon " not in _intro, "intro event uses Gideon's display name instead of his NPC id"
 assert len(_intro_events) == 1, "The original Gus introduction must be the only Saloon cutscene"
+_event_patch = next(c for c in content["Changes"] if c.get("Target") == "Data/Events/Saloon")
+assert _event_patch.get("When") == _SALOON_MODE, "Gus intro must only be enabled in the normal Saloon mode"
+assert len(_event_patch.get("Entries", {})) == 1, "No additional Saloon cutscenes may be registered"
 assert len(COOKING_RECIPES) == 100 and all(len(batch) == 10 for batch in RECIPE_BATCHES.values())
 assert len(GIDEON_RECIPE_MAIL) == 10
 
@@ -426,7 +429,7 @@ manifest = {
 (OUT/"README.md").write_text(
  "# BentleyPlayz More Drinks\\n\\nOne combined SMAPI mod folder with a Code DLL and Content Patcher content. "
  "Adds 50 coffees and 50 teas, each with its own 16x16 sprite, positive Edibility, and a unique buff profile. "
- "The custom shop has unlimited stock and is opened by a distinct 2x1 coffee-and-tea station with a readable DRINKS sign at (16,19) and (17,19). Normal mode keeps Gus’s original Saloon introduction; Cafe mode has a cafe-planning scene followed by a separate opening scene when the cafe is finished.\\n",
+ "The custom shop has unlimited stock and is opened by a distinct 2x1 coffee-and-tea station with a readable DRINKS sign at (16,19) and (17,19). Normal mode keeps Gusâs original Saloon introduction; Cafe mode has a cafe-planning scene followed by a separate opening scene when the cafe is finished.\\n",
  encoding="utf-8")
 assert len(objects)==len(buffs)==len(stock)==len(catalog)==100
 assert len(seen_effects)==100
@@ -435,8 +438,8 @@ assert Image.open(ASSETS / "CafeExterior.png").size == (112, 128)
 (OUT/"Saloon_Collision_Grid.md").write_text("""# Saloon station collision grid
 
 Map: `Maps/Saloon`
-Solid, interactive footprint: `(16,19)`, **2 columns ÃÂÃÂ 1 row** (Buildings layer, unchanged).
-Decorative overlay: `(16,18)`, 2 columns ÃÂÃÂ 1 row (Front layer counter top, no action, no collision).
+Solid, interactive footprint: `(16,19)`, **2 columns ÃÂÃÂÃÂÃÂ 1 row** (Buildings layer, unchanged).
+Decorative overlay: `(16,18)`, 2 columns ÃÂÃÂÃÂÃÂ 1 row (Front layer counter top, no action, no collision).
 Coordinates use zero-based tile coordinates.
 
 | y | x=14 | x=15 | x=16 | x=17 | x=18 | x=19 |

@@ -19,6 +19,7 @@ internal sealed partial class ModEntry : Mod
     private string diagnosticPath = "";
     private string lastSmapiLog = "";
     private bool warnedAboutSmapiLog;
+    private int pendingSaloonMapValidationTicks = -1;
     private bool pendingBookieShoutout;
     private CafeAccessMenu? pendingCafeParent;
     private string pendingCafeReturnLocation = "";
@@ -38,6 +39,7 @@ internal sealed partial class ModEntry : Mod
         helper.Events.GameLoop.ReturnedToTitle += this.OnReturnedToTitle;
         helper.Events.GameLoop.UpdateTicked += this.OnUpdateTicked;
         helper.Events.GameLoop.TimeChanged += this.OnCafeModeTimeChanged;
+        helper.Events.Player.Warped += this.OnPlayerWarped;
 
         this.WriteDiagnostic("INFO", "========== BentleyPlayz More Drinks diagnostic session started ==========");
         this.WriteDiagnostic("INFO", $"Mod version: {this.ModManifest.Version}");
@@ -73,6 +75,25 @@ internal sealed partial class ModEntry : Mod
             this.pendingBookieShoutout = true;
             this.WriteDiagnostic("INFO", "Displayed the HunnyBwat startup shoutout GUI; Bookie565 shoutout queued separately.");
         });
+    }
+
+    private void OnPlayerWarped(object? sender, WarpedEventArgs e)
+    {
+        if (!e.IsLocalPlayer)
+            return;
+
+        // Content Patcher refreshes location-dependent conditions during a warp.
+        // Re-invalidate after that context update so the new CafeMode value is used.
+        if (this.cafeMapRefreshPending)
+            this.ScheduleCafeMapRefresh();
+
+        if (!this.CafeModeEnabled && e.NewLocation.NameOrUniqueName == "Saloon")
+            this.pendingSaloonMapValidationTicks = 10;
+    }
+
+    internal void ScheduleSaloonMapValidation(int ticks)
+    {
+        this.pendingSaloonMapValidationTicks = Math.Max(1, ticks);
     }
 
     private void OnReturnedToTitle(object? sender, ReturnedToTitleEventArgs e)
@@ -165,6 +186,12 @@ internal sealed partial class ModEntry : Mod
 
     private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
     {
+        if (this.pendingSaloonMapValidationTicks > 0 && --this.pendingSaloonMapValidationTicks == 0)
+        {
+            this.pendingSaloonMapValidationTicks = -1;
+            this.RunSafely("Saloon map compatibility validation", this.ValidateSaloonMap);
+        }
+
         // Show Bookie565 as a separate dialogue after the HunnyBwat shoutout is dismissed.
         if (this.pendingBookieShoutout && Game1.activeClickableMenu is null)
         {

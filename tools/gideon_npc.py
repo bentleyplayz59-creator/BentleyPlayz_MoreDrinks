@@ -54,7 +54,7 @@ def patches():
                 "CanBeRomanced": False,
                 "CanSocialize": "TRUE",
                 "CanReceiveGifts": True,
-                "SocialTab": "Visible",
+                "SocialTab": "AlwaysShown",
                 "EndSlideShow": "Hidden",
                 "FriendsAndFamily": {"Gus": "cousin"},
                 "Home": [{
