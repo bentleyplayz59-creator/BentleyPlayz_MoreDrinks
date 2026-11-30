@@ -171,7 +171,7 @@ internal sealed partial class ModEntry : Mod
             this.pendingBookieShoutout = false;
             this.RunSafely("Bookie565 shoutout GUI", () =>
             {
-                Game1.drawObjectDialogue("SHOUTOUT TO BOOKIE565!\\n\\nA special shoutout to Bookie565 on Nexus Mods for trying More Drinks and reporting a mod conflict. Their feedback helped us identify a compatibility issue, and this updated version was developed with that issue in mind. Thanks for helping improve the mod!");
+                Game1.drawObjectDialogue("SHOUTOUT TO BOOKIE565!\n\nA special shoutout to Bookie565 on Nexus Mods for trying More Drinks and reporting a mod conflict. Their feedback helped us identify a compatibility issue, and this updated version was developed with that issue in mind. Thanks for helping improve the mod!");
                 this.WriteDiagnostic("INFO", "Displayed the separate Bookie565 startup shoutout GUI.");
             });
         }
