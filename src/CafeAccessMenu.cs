@@ -280,8 +280,17 @@ internal sealed partial class ModEntry
 
         // Robin's published schedule: Tuesday exercise (unless raining), Summer 18 clinic,
         // farm construction days, festivals/other schedule overrides, and shop hours.
-        // Spring 1 is Monday, so daysPlayed % 7 gives Monday=0 through Sunday=6.
-        int weekday = (int)(Game1.daysPlayed % 7);
+        // Each season has 28 days (exactly four weeks), and Spring 1 is Monday.
+        // This derives Monday=0 through Sunday=6 without relying on a nonexistent Game1 field.
+        int seasonOffset = Game1.currentSeason switch
+        {
+            "spring" => 0,
+            "summer" => 28,
+            "fall" => 56,
+            "winter" => 84,
+            _ => 0
+        };
+        int weekday = (seasonOffset + Game1.dayOfMonth - 1) % 7;
         bool isTuesday = weekday == 1;
         bool isFriday = weekday == 4;
         bool isSummer18 = Game1.currentSeason == "summer" && Game1.dayOfMonth == 18;
