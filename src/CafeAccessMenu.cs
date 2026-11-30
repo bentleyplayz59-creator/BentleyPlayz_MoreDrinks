@@ -33,7 +33,7 @@ internal sealed partial class ModEntry
     private Building? pendingCafeDeletion;
     private Farm? pendingCafeDeletionFarm;
     private CafeAccessMenu? pendingCafeDeletionParent;
-    private GameLocation? pendingCafeDeletionInterior;
+    private GameLocation? pendingCafeDeletionSourceLocation;
     private bool pendingCafeDeletionReady;
 
     private void RegisterCafeModeToken()
@@ -307,70 +307,58 @@ internal sealed partial class ModEntry
                     return;
                 }
 
-                GameLocation? cafeInterior = confirmedCafe.GetIndoors();
-                bool playerIsInsideCafe = cafeInterior is not null
-                    && (ReferenceEquals(Game1.currentLocation, cafeInterior)
-                        || Game1.currentLocation.NameOrUniqueName == cafeInterior.NameOrUniqueName);
-
-                // Only move the farmer when they're actually inside the Cafe. Use the
-                // interior's own exit warp so the destination is exactly the normal door tile.
-                if (playerIsInsideCafe)
+                // Always move the farmer to Robin's Carpenter Shop before deleting the
+                // farm building. Removing a building while the farmer is still on the farm
+                // can stall the game while its location/interior is being unloaded.
+                GameLocation? mountain = Game1.getLocationFromName("Mountain");
+                var robinShopWarp = mountain?.warps.FirstOrDefault(
+                    warp => warp.TargetName == "ScienceHouse");
+                if (robinShopWarp is null)
                 {
-                    var exitWarp = cafeInterior!.warps.FirstOrDefault(
-                        warp => warp.TargetName == farm.NameOrUniqueName);
-                    if (exitWarp is null)
-                    {
-                        Game1.addHUDMessage(new HUDMessage("Couldn't find the Cafe exit. The Cafe was not deleted.", 3));
-                        Game1.playSound("cancel");
-                        Game1.activeClickableMenu = parent;
-                        return;
-                    }
-
-                    this.pendingCafeDeletion = confirmedCafe;
-                    this.pendingCafeDeletionFarm = farm;
-                    this.pendingCafeDeletionParent = parent;
-                    this.pendingCafeDeletionInterior = cafeInterior;
-                    this.pendingCafeDeletionReady = false;
-                    Game1.activeClickableMenu = null;
-                    this.Monitor.Log(
-                        $"Cafe deletion queued: player is inside {cafeInterior.NameOrUniqueName}; warping through its exit to {exitWarp.TargetName} ({exitWarp.TargetX}, {exitWarp.TargetY}) before removal.",
-                        LogLevel.Info);
-                    Game1.warpFarmer(exitWarp.TargetName, exitWarp.TargetX, exitWarp.TargetY, false);
+                    Game1.addHUDMessage(new HUDMessage("Couldn't find Robin's Carpenter Shop entrance. The Cafe was not deleted.", 3));
+                    Game1.playSound("cancel");
+                    Game1.activeClickableMenu = parent;
                     return;
                 }
 
-                // Outside the Cafe: do not warp the player at all. Queue removal for
-                // the next game-update tick instead of mutating buildings inside a dialogue callback.
                 this.pendingCafeDeletion = confirmedCafe;
                 this.pendingCafeDeletionFarm = farm;
                 this.pendingCafeDeletionParent = parent;
-                this.pendingCafeDeletionInterior = null;
-                this.pendingCafeDeletionReady = true;
+                this.pendingCafeDeletionSourceLocation = Game1.currentLocation;
+                this.pendingCafeDeletionReady = Game1.currentLocation.NameOrUniqueName == "ScienceHouse";
                 Game1.activeClickableMenu = null;
-                this.Monitor.Log("Cafe deletion queued for the next game-update tick; player is already outside the Cafe.", LogLevel.Trace);
+
+                if (this.pendingCafeDeletionReady)
+                {
+                    this.Monitor.Log("Player is already at Robin's Carpenter Shop; Cafe deletion queued for the next game-update tick.", LogLevel.Info);
+                    return;
+                }
+
+                this.Monitor.Log(
+                    $"Cafe deletion queued: warping the player from {Game1.currentLocation.NameOrUniqueName} to Robin's Carpenter Shop ({robinShopWarp.TargetX}, {robinShopWarp.TargetY}) before removal.",
+                    LogLevel.Info);
+                Game1.warpFarmer("ScienceHouse", robinShopWarp.TargetX, robinShopWarp.TargetY, false);
             });
     }
 
     internal void CompletePendingCafeDeletion(GameLocation oldLocation, GameLocation arrivedLocation)
     {
         if (this.pendingCafeDeletion is null || this.pendingCafeDeletionFarm is null
-            || this.pendingCafeDeletionReady || this.pendingCafeDeletionInterior is null)
+            || this.pendingCafeDeletionReady || this.pendingCafeDeletionSourceLocation is null)
             return;
 
-        GameLocation interior = this.pendingCafeDeletionInterior;
-        if (!ReferenceEquals(oldLocation, interior)
-            && oldLocation.NameOrUniqueName != interior.NameOrUniqueName)
+        GameLocation sourceLocation = this.pendingCafeDeletionSourceLocation;
+        if (!ReferenceEquals(oldLocation, sourceLocation)
+            && oldLocation.NameOrUniqueName != sourceLocation.NameOrUniqueName)
             return;
 
-        Farm farm = this.pendingCafeDeletionFarm;
-        if (!ReferenceEquals(arrivedLocation, farm)
-            && arrivedLocation.NameOrUniqueName != farm.NameOrUniqueName)
+        if (arrivedLocation.NameOrUniqueName != "ScienceHouse")
             return;
 
         // Don't remove a building during the warp event itself. The next UpdateTicked
-        // callback processes the queued deletion after the game finishes the transition.
+        // callback processes the queued deletion after the player reaches Robin's shop.
         this.pendingCafeDeletionReady = true;
-        this.Monitor.Log("Cafe exit warp completed; deletion queued for the next game-update tick.", LogLevel.Trace);
+        this.Monitor.Log("Warp to Robin's Carpenter Shop completed; Cafe deletion queued for the next game-update tick.", LogLevel.Trace);
     }
 
     internal void ProcessPendingCafeDeletion()
@@ -385,7 +373,7 @@ internal sealed partial class ModEntry
         this.pendingCafeDeletion = null;
         this.pendingCafeDeletionFarm = null;
         this.pendingCafeDeletionParent = null;
-        this.pendingCafeDeletionInterior = null;
+        this.pendingCafeDeletionSourceLocation = null;
         this.pendingCafeDeletionReady = false;
 
         if (cafe is null || farm is null
