@@ -354,10 +354,17 @@ internal sealed partial class ModEntry
                 new Vector2(robinTileX, robinTileY + 1),
                 new Vector2(robinTileX, robinTileY - 1)
             };
-            Vector2? arrivalTile = adjacentTiles.FirstOrDefault(
-                tile => robinLocation.isTilePassable(tile, Game1.player));
+            Vector2? arrivalTile = null;
+            foreach (Vector2 candidate in adjacentTiles)
+            {
+                if (robinLocation.isTilePassable(candidate, Game1.player))
+                {
+                    arrivalTile = candidate;
+                    break;
+                }
+            }
 
-            if (arrivalTile is null || !robinLocation.isTilePassable(arrivalTile.Value, Game1.player))
+            if (arrivalTile is null)
             {
                 Game1.addHUDMessage(new HUDMessage(
                     "Couldn't find a safe spot beside Robin. No changes were made to the Cafe.",
