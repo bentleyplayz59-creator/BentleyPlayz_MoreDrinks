@@ -329,14 +329,14 @@ _CAFE_STORY_EVENT = (
     f'pause 500/speak {gideon_npc.NPC_ID} "It is good to see you, Gus. I have missed this town and the people in it."/'
     'pause 500/speak Gus "I have kept the Saloon going while you were away. The farmer built that new cafe so you can have a place of your own."/'
     f'pause 500/speak {gideon_npc.NPC_ID} "A cafe of my own? You and the farmer have given me a real homecoming. I will take good care of it."/'
-    'pause 500/speak Gus "Then it is settled. You run the cafe, and I will be right here at the Saloon. It will be good having family close again."/end'
+    'pause 500/speak Gus "Then it is settled. You run the cafe, and I will be right here at the Saloon. It will be good having family close again."/eventSeen {_CAFE_STORY_EVENT_ID} false/end'
 )
 content["Changes"].append({
     "LogName": "Play the Cafe-mode Gideon return and cafe welcome scene after the Cafe is built",
     "Action": "EditData",
     "Target": "Data/Events/Saloon",
     "Entries": {
-        f'{_CAFE_STORY_EVENT_ID}/Time 600 2600/!SawEvent {_CAFE_STORY_EVENT_ID}/GameStateQuery "BUILDINGS_CONSTRUCTED All BentleyPlayz_MoreDrinks_Cafe 1 0 true"': _CAFE_STORY_EVENT
+        f'{_CAFE_STORY_EVENT_ID}/GameStateQuery "BUILDINGS_CONSTRUCTED All BentleyPlayz_MoreDrinks_Cafe 1 0 true"': _CAFE_STORY_EVENT
     },
     "When": dict(_CAFE_MODE)
 })
