@@ -160,6 +160,31 @@ for i, name in enumerate(COFFEES + TEAS):
         "effects": effects, "sprite_index": i
     })
 
+
+# Gideon's 100 cooking recipes: five coffees and five teas at each heart level.
+# Every recipe uses a coffee/tea base plus two distinct vanilla flavor ingredients.
+RECIPE_FLAVORS = [184, 245, 258, 340, 396, 400, 408, 613, 635, 724, 829]
+RECIPE_FLAVOR_PAIRS = list(combinations(RECIPE_FLAVORS, 2))[:50]
+assert len(RECIPE_FLAVOR_PAIRS) == 50
+COOKING_RECIPES = {}
+RECIPE_BATCHES = {level: [] for level in range(1, 11)}
+for index, (flavor_a, flavor_b) in enumerate(RECIPE_FLAVOR_PAIRS):
+    coffee_id = f"BentleyPlayz_Coffee_{index + 1:02d}"
+    tea_id = f"BentleyPlayz_Tea_{index + 1:02d}"
+    COOKING_RECIPES[coffee_id] = f"395 1 {flavor_a} 1 {flavor_b} 1/1 1/{coffee_id}/none/"
+    COOKING_RECIPES[tea_id] = f"614 1 {flavor_a} 1 {flavor_b} 1/1 1/{tea_id}/none/"
+    heart_level = index // 5 + 1
+    RECIPE_BATCHES[heart_level].extend((coffee_id, tea_id))
+assert len(COOKING_RECIPES) == 100
+assert all(len(batch) == 10 for batch in RECIPE_BATCHES.values())
+GIDEON_RECIPE_MAIL = {}
+for heart_level, recipe_ids in RECIPE_BATCHES.items():
+    recipe_tokens = "^".join(f"%item cookingRecipe {recipe_id} %%" for recipe_id in recipe_ids)
+    GIDEON_RECIPE_MAIL[f"BentleyPlayz_Gideon_Recipes_{heart_level:02d}"] = (
+        f"Hey, @! Thanks for getting to know me. Here are ten more of my favorite coffee and tea recipes.^"
+        f"{recipe_tokens}[#]Gideon's Recipe Notes - {heart_level} Heart"
+    )
+
 # 2x2 visual overlay. The two solid, interactive tiles are still the 2x1 Buildings
 # row at (16,19)-(17,19) and carry the shop action. The Front-layer row above them
 # is decoration only (counter top): no action, no collision, no properties.
@@ -237,6 +262,12 @@ content = {
  ]
 }
 content["Changes"].extend(gideon_npc.patches())
+content["Changes"].extend([
+    {"LogName": "Add Gideon's 100 coffee and tea cooking recipes",
+     "Action": "EditData", "Target": "Data/CookingRecipes", "Entries": COOKING_RECIPES},
+    {"LogName": "Add ten Gideon recipe letters, one for each friendship heart",
+     "Action": "EditData", "Target": "Data/Mail", "Entries": GIDEON_RECIPE_MAIL}
+])
 
 # CafeMode ON moves Gideon into the built Cafe and restores the vanilla Saloon.
 # CafeMode OFF keeps Gideon at the Saloon, so only then apply its counter, dialogue,
@@ -297,26 +328,44 @@ assert any(
 ), "The always-accessible Saloon entrance patch is missing from compatibility mode"
 
 
-# Cafe mode (Saloon Compatibility ON) uses a two-part story:
-# Gus first asks the farmer to help build a cafe for his returning cousin Gideon.
-# The reunion scene itself is registered against the custom cafe interior after construction.
+
+# Cafe mode (Saloon Compatibility ON) is dialogue-only. The original Gus intro
+# remains the sole custom cutscene and is gated to Saloon Compatibility OFF.
 _CAFE_MODE = {"BentleyPlayz.MoreDrinks/CafeMode": "true"}
-_CAFE_PLAN_EVENT_ID = "BentleyPlayz_MoreDrinks_GideonCafePlan"
-_CAFE_PLAN_EVENT = (
-    'continue/16 18/farmer 14 21 2/Gus 18 18 2/skippable/'
-    'pause 500/faceDirection Gus 2/faceDirection farmer 0/'
-    'speak Gus "Hey, @. I wanted to talk to you about my cousin Gideon."/'
-    'pause 500/speak Gus "He has been planning to come back to Pelican Town. He wants to serve coffee and tea, but he needs an establishment of his own."/'
-    'pause 500/speak Gus "I was thinking... maybe you could help him build a little cafe on your farm. It would give him a place to start fresh."/'
-    'pause 500/speak Gus "Once the building is ready, Gideon can come home and make it his own. I would really appreciate your help, @."/end'
-)
 content["Changes"].append({
-    "LogName": "Ask the farmer to build Gideon a cafe in Cafe mode",
-    "Action": "EditData",
-    "Target": "Data/Events/Saloon",
+    "LogName": "Add Gideon's Saloon-mode dialogue", "Action": "EditData",
+    "Target": "Characters/Dialogue/" + gideon_npc.NPC_ID,
     "Entries": {
-        f'{_CAFE_PLAN_EVENT_ID}/!SawEvent {_CAFE_PLAN_EVENT_ID}': _CAFE_PLAN_EVENT
+        "Introduction": "Hey! I'm Gideon, Gus's cousin. I'll be looking after the drink counter here in the Saloon. Come say hello whenever you're around.$h",
+        "Mon": "Fresh pots are ready. Gus taught me to never rush a good cup.",
+        "Tue": "I like working beside my cousin. The Saloon has always felt like home.",
+        "Wed": "The secret to a good mustache is wax. The secret to a good coffee is patience.",
+        "Thu": "Fifty coffees and fifty teas. I've tried every recipe at least twice.",
+        "Fri": "Busy night ahead. I'll keep the drinks coming.$h",
+        "Sat": "Gus knows this place inside and out. I'm lucky to learn from him.",
+        "Sun": "A day off can wait. There's always another cup to brew.$h"
     },
+    "When": dict(_SALOON_MODE)
+})
+content["Changes"].append({
+    "LogName": "Add Gideon's Cafe-mode dialogue", "Action": "EditData",
+    "Target": "Characters/Dialogue/" + gideon_npc.NPC_ID,
+    "Entries": {
+        "Introduction": "Hey, I'm Gideon. Gus is my cousin. We're working toward a place of my own where I can serve the coffee and tea I love. It's good to meet you.$h",
+        "Mon": "Gus and I have been planning a little coffee and tea cafe. I can't wait to make it feel like home.",
+        "Tue": "I've been writing down recipes for the day I can serve a menu of my own.",
+        "Wed": "Gus is keeping the Saloon running. That gives me room to build something new.",
+        "Thu": "Every recipe needs patience, a little imagination, and good ingredients.",
+        "Fri": "One day soon, there'll be a warm cup waiting for everyone who visits my cafe.$h",
+        "Sat": "Thanks for believing in this idea. It means more than you know.",
+        "Sun": "A quiet cup of tea and a good plan for tomorrow. That's a fine day.$h"
+    },
+    "When": dict(_CAFE_MODE)
+})
+content["Changes"].append({
+    "LogName": "Add Gus's Cafe-mode Saloon dialogue", "Action": "EditData",
+    "Target": "Characters/Dialogue/Gus",
+    "Entries": {"Saloon_Entry": "My cousin Gideon has been dreaming of serving his own coffee and tea menu. We're working on a place where he can make that happen. I'll keep the Saloon running, of course.$h"},
     "When": dict(_CAFE_MODE)
 })
 
@@ -359,11 +408,14 @@ assert f"Gus 18 18 2 {gideon_npc.NPC_ID} 16 18 2/" in _intro, "intro event must 
 assert f"faceDirection {gideon_npc.NPC_ID} 2/" in _intro
 assert f"speak {gideon_npc.NPC_ID} " in _intro
 assert "speak Gideon " not in _intro and "faceDirection Gideon " not in _intro, "intro event uses Gideon's display name instead of his NPC id"
+assert len(_intro_events) == 1, "The original Gus introduction must be the only Saloon cutscene"
+assert len(COOKING_RECIPES) == 100 and all(len(batch) == 10 for batch in RECIPE_BATCHES.values())
+assert len(GIDEON_RECIPE_MAIL) == 10
 
 manifest = {
  "Name":"BentleyPlayz More Drinks - Content",
- "Author":"BentleyPlayz","Version":"1.1.0",
- "Description":"Content Patcher content for 50 coffees, 50 teas, the cafe building, and optional Saloon integration.",
+ "Author":"BentleyPlayz","Version":"1.2.0",
+ "Description":"Content Patcher content for 100 coffees and teas, Gideon friendship recipes, the cafe building, and optional Saloon integration.",
  "UniqueID":"BentleyPlayz.MoreDrinks.Content",
  "Dependencies":[{"UniqueID":"BentleyPlayz.MoreDrinks","IsRequired":True}],
  "ContentPackFor":{"UniqueID":"Pathoschild.ContentPatcher","MinimumVersion":"2.9.0"}

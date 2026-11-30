@@ -4,7 +4,7 @@ A Stardew Valley 1.6.15 mod project by Bentley Playz, targeting SMAPI on Android
 
 ## Project goals
 
-- Add 100 original beverages: 50 coffees and 50 teas.
+- Add 100 original beverages: 50 coffees and 50 teas, each with a learnable cooking recipe.
 - Give every beverage its own name, description, price, edible/drink data, and individual sprite.
 - Integrate the drinks into Gus's Stardrop Saloon while preserving the vanilla shop's existing stock, behavior, and character interactions.
 - Keep the project organized as one cohesive mod rather than splitting related features into unrelated mods.
@@ -36,4 +36,4 @@ Gus's intro event now also says: "I won't be running the drink shop. My cousin, 
 - Android compatibility is an important requirement; test on the user's Android setup where possible.
 - Preserve vanilla Saloon functionality and Gus's existing stock.
 - Use the repository's researched game assets and references rather than guessing about map layout or tile usage.
-- The drink roster and final custom sprites are supplied/approved separately; do not invent a replacement set of 100 finished drink assets without the user's input.
+- The 100 drink recipes use vanilla coffee/green tea bases and verified vanilla ingredients. Recipe unlocks are grouped into ten-heart milestones, ten recipes per milestone.

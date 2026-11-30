@@ -52,9 +52,9 @@ def patches():
                 "Optimism": "Positive",
                 "HomeRegion": "Town",
                 "CanBeRomanced": False,
-                "CanSocialize": "FALSE",
-                "CanReceiveGifts": False,
-                "SocialTab": "HiddenAlways",
+                "CanSocialize": "TRUE",
+                "CanReceiveGifts": True,
+                "SocialTab": "Visible",
                 "EndSlideShow": "Hidden",
                 "FriendsAndFamily": {"Gus": "cousin"},
                 "Home": [{
@@ -64,7 +64,20 @@ def patches():
                     "Direction": "down"
                 }]
             }
+
         }},
+        {"LogName": "Add Gideon's personal gift tastes and reactions",
+         "Action": "EditData", "Target": "Data/NPCGiftTastes", "Entries": {
+            NPC_ID: (
+                "A perfect drink! You know what I like, @!$h/395 614 724 "
+                + " ".join([f"BentleyPlayz_Coffee_{i:02d}" for i in range(1, 51)]
+                          + [f"BentleyPlayz_Tea_{i:02d}" for i in range(1, 51)])
+                + "/That's thoughtful of you, @. These are great ingredients./340 184 186 245 258 396 400 408 613 635 636 637 638 829/"
+                + "I'm not sure what I'd do with this./78 330/"
+                + "Oh, I really can't use this./0/"
+                + "Thanks for thinking of me, @.//"
+            )
+        }}
     ]
 
 def append_docs(out_dir: Path):

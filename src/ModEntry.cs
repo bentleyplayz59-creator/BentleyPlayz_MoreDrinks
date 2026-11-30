@@ -33,6 +33,7 @@ internal sealed partial class ModEntry : Mod
 
         helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
         helper.Events.GameLoop.SaveLoaded += this.OnSaveLoaded;
+        helper.Events.GameLoop.DayStarted += this.OnDayStarted;
         helper.Events.GameLoop.ReturnedToTitle += this.OnReturnedToTitle;
         helper.Events.GameLoop.UpdateTicked += this.OnUpdateTicked;
         helper.Events.GameLoop.TimeChanged += this.OnCafeModeTimeChanged;
@@ -63,6 +64,7 @@ internal sealed partial class ModEntry : Mod
     {
         this.LoadCafeMode();
         this.ReconcileGideonLocation();
+        this.QueueGideonRecipeMail();
         this.WriteDiagnostic("INFO", "Save loaded. Runtime diagnostics are active for this session.");
         this.RunSafely("HunnyBwat shoutout GUI", () =>
         {
@@ -74,6 +76,29 @@ internal sealed partial class ModEntry : Mod
     private void OnReturnedToTitle(object? sender, ReturnedToTitleEventArgs e)
     {
         this.WriteDiagnostic("INFO", "Returned to title. Save session ended.");
+    }
+
+    private void OnDayStarted(object? sender, DayStartedEventArgs e)
+    {
+        this.RunSafely("Gideon recipe progression", this.QueueGideonRecipeMail);
+    }
+
+    private void QueueGideonRecipeMail()
+    {
+        if (!Context.IsWorldReady)
+            return;
+
+        int hearts = Math.Min(10, Game1.player.getFriendshipHeartLevelForNPC("BentleyPlayz_Gideon"));
+        for (int level = 1; level <= hearts; level++)
+        {
+            string mailId = $"BentleyPlayz_Gideon_Recipes_{level:00}";
+            if (Game1.player.hasOrWillReceiveMail(mailId))
+                continue;
+
+            Game1.addMailForTomorrow(mailId);
+            this.WriteDiagnostic("INFO", $"Queued Gideon's {level}-heart recipe letter ({mailId}).");
+            break;
+        }
     }
 
     private void ReconcileGideonLocation()

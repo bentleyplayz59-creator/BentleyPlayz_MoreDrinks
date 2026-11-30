@@ -21,7 +21,7 @@ internal sealed partial class ModEntry
 {
     internal const string CafeBuildingId = "BentleyPlayz_MoreDrinks_Cafe";
     private const string CafeModeKey = "CafeCompatibilityMode";
-    private bool cafeCompatibilityMode = true;
+    private bool cafeCompatibilityMode = false;
     private NPC? cachedGideon;
     // Configured tile for Gideon inside the Cafe. Must match GIDEON_TILE in
     // tools/build_cafe_interior.py, which validates the same position.
@@ -43,10 +43,10 @@ internal sealed partial class ModEntry
 
     private void LoadCafeMode()
     {
-        // New saves default to ON (vanilla Saloon restored). Preserve an explicit
-        // preference already stored in an existing save.
+        // New saves default to OFF (Gideon and the drinks counter stay in the Saloon).
+        // Preserve an explicit preference already stored in an existing save.
         string? savedMode = this.Helper.Data.ReadSaveData<string>(CafeModeKey);
-        this.cafeCompatibilityMode = !string.Equals(savedMode, "false", StringComparison.OrdinalIgnoreCase);
+        this.cafeCompatibilityMode = string.Equals(savedMode, "true", StringComparison.OrdinalIgnoreCase);
         this.Monitor.Log($"Cafe compatibility mode: {(this.cafeCompatibilityMode ? "ON" : "OFF")}.", LogLevel.Info);
         this.cafeMapRefreshPending = true;
         // Content Patcher refreshes this token on its configured context update.
