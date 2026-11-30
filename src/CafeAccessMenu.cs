@@ -55,7 +55,8 @@ internal sealed partial class ModEntry
         // New saves default to OFF (Gideon and the drinks counter stay in the Saloon).
         // Preserve an explicit preference already stored in an existing save.
         string? savedMode = this.Helper.Data.ReadSaveData<string>(CafeModeKey);
-        this.saloonConflictDetected = this.Helper.Data.ReadSaveData<bool>(SaloonConflictKey);
+        string? savedConflict = this.Helper.Data.ReadSaveData<string>(SaloonConflictKey);
+        this.saloonConflictDetected = string.Equals(savedConflict, "true", StringComparison.OrdinalIgnoreCase);
         this.cafeCompatibilityMode = string.Equals(savedMode, "true", StringComparison.OrdinalIgnoreCase);
         if (this.saloonConflictDetected)
         {
@@ -78,7 +79,7 @@ internal sealed partial class ModEntry
         if (automaticFallback)
         {
             this.saloonConflictDetected = true;
-            this.Helper.Data.WriteSaveData(SaloonConflictKey, true);
+            this.Helper.Data.WriteSaveData(SaloonConflictKey, "true");
         }
 
         this.cafeCompatibilityMode = enabled;
@@ -201,7 +202,7 @@ internal sealed partial class ModEntry
                 if (this.saloonConflictDetected)
                 {
                     this.saloonConflictDetected = false;
-                    this.Helper.Data.WriteSaveData(SaloonConflictKey, false);
+                    this.Helper.Data.WriteSaveData(SaloonConflictKey, "false");
                     this.Monitor.Log("Saloon map validation passed; the previous automatic conflict fallback has been cleared.", LogLevel.Info);
                 }
                 else
