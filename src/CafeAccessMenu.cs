@@ -141,6 +141,73 @@ internal sealed partial class ModEntry
         return Game1.GetNumberBuildingsConstructed(CafeBuildingId, includeUnderConstruction: true) > 0;
     }
 
+    internal bool CanDeleteCafe
+    {
+        get
+        {
+            if (!Context.IsWorldReady)
+                return false;
+            Building? cafe = Game1.getFarm().buildings.FirstOrDefault(
+                building => building.buildingType.Value == CafeBuildingId);
+            return cafe is not null
+                && cafe.daysOfConstructionLeft.Value <= 0
+                && cafe.daysUntilUpgrade.Value <= 0;
+        }
+    }
+
+    internal void OpenCafeDeleteConfirmation(CafeAccessMenu parent)
+    {
+        Farm farm = Game1.getFarm();
+        Building? cafe = farm.buildings.FirstOrDefault(
+            building => building.buildingType.Value == CafeBuildingId);
+        if (cafe is null)
+        {
+            Game1.addHUDMessage(new HUDMessage("There is no More Drinks Cafe on this farm to delete.", 3));
+            Game1.playSound("cancel");
+            return;
+        }
+        if (cafe.daysOfConstructionLeft.Value > 0 || cafe.daysUntilUpgrade.Value > 0)
+        {
+            Game1.addHUDMessage(new HUDMessage("The Cafe can't be deleted while it is being built or upgraded.", 3));
+            Game1.playSound("cancel");
+            return;
+        }
+
+        Game1.currentLocation.createQuestionDialogue(
+            "Delete the More Drinks Cafe? This permanently removes the building and everything inside it.",
+            new[]
+            {
+                new Response("Yes", "Delete Cafe"),
+                new Response("No", "Keep Cafe")
+            },
+            (Farmer who, string answer) =>
+            {
+                if (!string.Equals(answer, "Yes", StringComparison.Ordinal))
+                {
+                    Game1.activeClickableMenu = parent;
+                    return;
+                }
+                Building? confirmedCafe = farm.buildings.FirstOrDefault(
+                    building => building.buildingType.Value == CafeBuildingId);
+                if (confirmedCafe is null
+                    || confirmedCafe.daysOfConstructionLeft.Value > 0
+                    || confirmedCafe.daysUntilUpgrade.Value > 0)
+                {
+                    Game1.addHUDMessage(new HUDMessage("The Cafe could not be deleted because its state changed.", 3));
+                    Game1.playSound("cancel");
+                    Game1.activeClickableMenu = parent;
+                    return;
+                }
+                // Remove only this mod's Cafe; all other farm buildings remain untouched.
+                farm.buildings.Remove(confirmedCafe);
+                this.ApplyGideonLocation();
+                Game1.playSound("axchop");
+                Game1.addHUDMessage(new HUDMessage("The More Drinks Cafe has been removed.", 2));
+                this.Monitor.Log("The player deleted the completed More Drinks Cafe from the farm.", LogLevel.Info);
+                Game1.activeClickableMenu = parent;
+            });
+    }
+
     internal void OpenCafeBuilding(CafeAccessMenu parent)
     {
         if (!this.CafeModeEnabled)
@@ -253,12 +320,13 @@ internal sealed class CafeAccessMenu : IClickableMenu
     private int horizontalPadding = 24;
     private const int ButtonHeight = 46;
     private const string Description = "ON restores the vanilla Saloon and moves Gideon into your built Cafe. OFF keeps the drinks counter in the Saloon.";
-    private const string Footer = "Cafe: free, instant construction; vanilla building prices are unchanged.";
+    private const string Footer = "The Cafe takes one in-game day to build. Deleting it also removes everything placed inside.";
 
     private readonly ModEntry mod;
     private readonly ClickableComponent toggleButton;
     private readonly ClickableComponent buildButton;
     private readonly ClickableComponent moveButton;
+    private readonly ClickableComponent deleteButton;
     private string[] descriptionLines = Array.Empty<string>();
     private string[] footerLines = Array.Empty<string>();
     private int textLeft;
@@ -289,6 +357,13 @@ internal sealed class CafeAccessMenu : IClickableMenu
         {
             myID = 102,
             upNeighborID = 101,
+            downNeighborID = 103,
+            tryDefaultIfNoDownNeighborExists = true
+        };
+        this.deleteButton = new ClickableComponent(Rectangle.Empty, "cafe-delete", "Delete Cafe")
+        {
+            myID = 103,
+            upNeighborID = 102,
             downNeighborID = -1,
             tryDefaultIfNoDownNeighborExists = true
         };
@@ -327,6 +402,7 @@ internal sealed class CafeAccessMenu : IClickableMenu
             + descriptionHeight + descriptionGap
             + ButtonHeight + buttonGap
             + ButtonHeight + buttonGap
+            + ButtonHeight + buttonGap
             + ButtonHeight + footerGap
             + footerHeight + bottomPadding;
 
@@ -350,6 +426,8 @@ internal sealed class CafeAccessMenu : IClickableMenu
         this.buildButton.bounds = new Rectangle(this.xPositionOnScreen + (this.width - buttonWidth) / 2, y, buttonWidth, ButtonHeight);
         y += ButtonHeight + buttonGap;
         this.moveButton.bounds = new Rectangle(this.xPositionOnScreen + (this.width - buttonWidth) / 2, y, buttonWidth, ButtonHeight);
+        y += ButtonHeight + buttonGap;
+        this.deleteButton.bounds = new Rectangle(this.xPositionOnScreen + (this.width - buttonWidth) / 2, y, buttonWidth, ButtonHeight);
         y += ButtonHeight + footerGap;
         this.footerTop = y;
 
@@ -365,6 +443,8 @@ internal sealed class CafeAccessMenu : IClickableMenu
         this.buildButton.rightNeighborID = -1;
         this.moveButton.leftNeighborID = -1;
         this.moveButton.rightNeighborID = -1;
+        this.deleteButton.leftNeighborID = -1;
+        this.deleteButton.rightNeighborID = -1;
         this.upperRightCloseButton.downNeighborID = this.toggleButton.myID;
         this.populateClickableComponentList();
     }
@@ -406,6 +486,11 @@ internal sealed class CafeAccessMenu : IClickableMenu
         if (this.moveButton.containsPoint(x, y))
         {
             this.mod.OpenCafeMove(this);
+            return;
+        }
+        if (this.deleteButton.containsPoint(x, y))
+        {
+            this.mod.OpenCafeDeleteConfirmation(this);
             return;
         }
     }
@@ -486,6 +571,17 @@ internal sealed class CafeAccessMenu : IClickableMenu
             moveLabel,
             new Vector2(this.moveButton.bounds.Center.X - moveWidth / 2f, this.moveButton.bounds.Y + (ButtonHeight - Game1.smallFont.LineSpacing) / 2f),
             moveColor
+        );
+
+        IClickableMenu.drawTextureBox(b, this.deleteButton.bounds.X, this.deleteButton.bounds.Y, this.deleteButton.bounds.Width, this.deleteButton.bounds.Height, Color.White);
+        string deleteLabel = "Delete Cafe";
+        float deleteWidth = Game1.smallFont.MeasureString(deleteLabel).X;
+        Color deleteColor = this.mod.CanDeleteCafe ? Game1.textColor : Color.Gray;
+        b.DrawString(
+            Game1.smallFont,
+            deleteLabel,
+            new Vector2(this.deleteButton.bounds.Center.X - deleteWidth / 2f, this.deleteButton.bounds.Y + (ButtonHeight - Game1.smallFont.LineSpacing) / 2f),
+            deleteColor
         );
 
         DrawWrappedLines(b, this.footerLines, this.textLeft, this.footerTop, Game1.smallFont);
