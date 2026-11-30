@@ -336,7 +336,7 @@ content["Changes"].append({
     "Action": "EditData",
     "Target": "Data/Events/Saloon",
     "Entries": {
-        f"{_CAFE_STORY_EVENT_ID}/Time 600 2600/!SawEvent {_CAFE_STORY_EVENT_ID}/BUILDINGS_CONSTRUCTED All BentleyPlayz_MoreDrinks_Cafe 1 0 true": _CAFE_STORY_EVENT
+        f'{_CAFE_STORY_EVENT_ID}/Time 600 2600/!SawEvent {_CAFE_STORY_EVENT_ID}/GameStateQuery "BUILDINGS_CONSTRUCTED All BentleyPlayz_MoreDrinks_Cafe 1 0 true"': _CAFE_STORY_EVENT
     },
     "When": dict(_CAFE_MODE)
 })
