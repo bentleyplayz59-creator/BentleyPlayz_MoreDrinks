@@ -82,9 +82,9 @@ internal sealed partial class ModEntry : Mod
         if (!e.IsLocalPlayer)
             return;
 
-        // Finish a pending Cafe demolition only after the farmer has completed
-        // the Cafe interior's normal exit warp back to the farm.
-        this.CompletePendingCafeDeletion(e.NewLocation);
+        // Mark the exit warp as complete here, but defer building removal until
+        // UpdateTicked so the farm building collection isn't mutated inside a warp event.
+        this.CompletePendingCafeDeletion(e.OldLocation, e.NewLocation);
 
         // Content Patcher refreshes location-dependent conditions during a warp.
         // Re-invalidate after that context update so the new CafeMode value is used.
@@ -190,6 +190,8 @@ internal sealed partial class ModEntry : Mod
 
     private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
     {
+        this.ProcessPendingCafeDeletion();
+
         if (this.pendingSaloonMapValidationTicks > 0 && --this.pendingSaloonMapValidationTicks == 0)
         {
             this.pendingSaloonMapValidationTicks = -1;

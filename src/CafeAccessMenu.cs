@@ -21,7 +21,9 @@ internal sealed partial class ModEntry
 {
     internal const string CafeBuildingId = "BentleyPlayz_MoreDrinks_Cafe";
     private const string CafeModeKey = "CafeCompatibilityMode";
+    private const string SaloonConflictKey = "SaloonMapConflictDetected";
     private bool cafeCompatibilityMode = false;
+    private bool saloonConflictDetected;
     private NPC? cachedGideon;
     // Configured tile for Gideon inside the Cafe. Must match GIDEON_TILE in
     // tools/build_cafe_interior.py, which validates the same position.
@@ -31,6 +33,8 @@ internal sealed partial class ModEntry
     private Building? pendingCafeDeletion;
     private Farm? pendingCafeDeletionFarm;
     private CafeAccessMenu? pendingCafeDeletionParent;
+    private GameLocation? pendingCafeDeletionInterior;
+    private bool pendingCafeDeletionReady;
 
     private void RegisterCafeModeToken()
     {
@@ -51,7 +55,15 @@ internal sealed partial class ModEntry
         // New saves default to OFF (Gideon and the drinks counter stay in the Saloon).
         // Preserve an explicit preference already stored in an existing save.
         string? savedMode = this.Helper.Data.ReadSaveData<string>(CafeModeKey);
+        this.saloonConflictDetected = this.Helper.Data.ReadSaveData<bool>(SaloonConflictKey);
         this.cafeCompatibilityMode = string.Equals(savedMode, "true", StringComparison.OrdinalIgnoreCase);
+        if (this.saloonConflictDetected)
+        {
+            // Keep the automatic fallback active across reloads until validation confirms
+            // that the More Drinks counter has been restored successfully.
+            this.cafeCompatibilityMode = true;
+            this.Helper.Data.WriteSaveData(CafeModeKey, "true");
+        }
         this.Monitor.Log($"Cafe compatibility mode: {(this.cafeCompatibilityMode ? "ON" : "OFF")}.", LogLevel.Info);
         this.cafeMapRefreshPending = true;
         // Content Patcher refreshes this token on its configured context update.
@@ -63,6 +75,12 @@ internal sealed partial class ModEntry
     // against the OLD value, so the Saloon map is rebuilt with the stale counter overlay.
     internal void SetCafeMode(bool enabled, bool automaticFallback = false)
     {
+        if (automaticFallback)
+        {
+            this.saloonConflictDetected = true;
+            this.Helper.Data.WriteSaveData(SaloonConflictKey, true);
+        }
+
         this.cafeCompatibilityMode = enabled;
         this.Helper.Data.WriteSaveData(CafeModeKey, enabled ? "true" : "false");
 
@@ -180,7 +198,14 @@ internal sealed partial class ModEntry
 
             if (hasCounter)
             {
-                this.Monitor.Log("Saloon map validation passed: the complete More Drinks counter overlay is present.", LogLevel.Trace);
+                if (this.saloonConflictDetected)
+                {
+                    this.saloonConflictDetected = false;
+                    this.Helper.Data.WriteSaveData(SaloonConflictKey, false);
+                    this.Monitor.Log("Saloon map validation passed; the previous automatic conflict fallback has been cleared.", LogLevel.Info);
+                }
+                else
+                    this.Monitor.Log("Saloon map validation passed: the complete More Drinks counter overlay is present.", LogLevel.Trace);
                 return;
             }
 
@@ -303,6 +328,8 @@ internal sealed partial class ModEntry
                     this.pendingCafeDeletion = confirmedCafe;
                     this.pendingCafeDeletionFarm = farm;
                     this.pendingCafeDeletionParent = parent;
+                    this.pendingCafeDeletionInterior = cafeInterior;
+                    this.pendingCafeDeletionReady = false;
                     Game1.activeClickableMenu = null;
                     this.Monitor.Log(
                         $"Cafe deletion queued: player is inside {cafeInterior.NameOrUniqueName}; warping through its exit to {exitWarp.TargetName} ({exitWarp.TargetX}, {exitWarp.TargetY}) before removal.",
@@ -311,32 +338,61 @@ internal sealed partial class ModEntry
                     return;
                 }
 
-                // Outside the Cafe: do not warp the player at all.
-                this.DeleteCafeBuilding(farm, confirmedCafe, parent);
+                // Outside the Cafe: do not warp the player at all. Queue removal for
+                // the next game-update tick instead of mutating buildings inside a dialogue callback.
+                this.pendingCafeDeletion = confirmedCafe;
+                this.pendingCafeDeletionFarm = farm;
+                this.pendingCafeDeletionParent = parent;
+                this.pendingCafeDeletionInterior = null;
+                this.pendingCafeDeletionReady = true;
+                Game1.activeClickableMenu = null;
+                this.Monitor.Log("Cafe deletion queued for the next game-update tick; player is already outside the Cafe.", LogLevel.Trace);
             });
     }
 
-    internal void CompletePendingCafeDeletion(GameLocation arrivedLocation)
+    internal void CompletePendingCafeDeletion(GameLocation oldLocation, GameLocation arrivedLocation)
     {
-        Building? cafe = this.pendingCafeDeletion;
-        Farm? farm = this.pendingCafeDeletionFarm;
-        CafeAccessMenu? parent = this.pendingCafeDeletionParent;
-        if (cafe is null || farm is null)
+        if (this.pendingCafeDeletion is null || this.pendingCafeDeletionFarm is null
+            || this.pendingCafeDeletionReady || this.pendingCafeDeletionInterior is null)
             return;
 
+        GameLocation interior = this.pendingCafeDeletionInterior;
+        if (!ReferenceEquals(oldLocation, interior)
+            && oldLocation.NameOrUniqueName != interior.NameOrUniqueName)
+            return;
+
+        Farm farm = this.pendingCafeDeletionFarm;
         if (!ReferenceEquals(arrivedLocation, farm)
             && arrivedLocation.NameOrUniqueName != farm.NameOrUniqueName)
             return;
 
+        // Don't remove a building during the warp event itself. The next UpdateTicked
+        // callback processes the queued deletion after the game finishes the transition.
+        this.pendingCafeDeletionReady = true;
+        this.Monitor.Log("Cafe exit warp completed; deletion queued for the next game-update tick.", LogLevel.Trace);
+    }
+
+    internal void ProcessPendingCafeDeletion()
+    {
+        if (!this.pendingCafeDeletionReady)
+            return;
+
+        Building? cafe = this.pendingCafeDeletion;
+        Farm? farm = this.pendingCafeDeletionFarm;
+        CafeAccessMenu? parent = this.pendingCafeDeletionParent;
+
         this.pendingCafeDeletion = null;
         this.pendingCafeDeletionFarm = null;
         this.pendingCafeDeletionParent = null;
+        this.pendingCafeDeletionInterior = null;
+        this.pendingCafeDeletionReady = false;
 
-        if (!farm.buildings.Contains(cafe)
+        if (cafe is null || farm is null
+            || !farm.buildings.Contains(cafe)
             || cafe.daysOfConstructionLeft.Value > 0
             || cafe.daysUntilUpgrade.Value > 0)
         {
-            Game1.addHUDMessage(new HUDMessage("The Cafe could not be deleted because its state changed during the exit warp.", 3));
+            Game1.addHUDMessage(new HUDMessage("The Cafe could not be deleted because its state changed before removal.", 3));
             Game1.playSound("cancel");
             Game1.activeClickableMenu = parent;
             return;
@@ -350,11 +406,21 @@ internal sealed partial class ModEntry
         // Remove only this mod's Cafe; all other farm buildings remain untouched.
         farm.buildings.Remove(cafe);
 
-        // Removing the Cafe always restores the non-Cafe Saloon configuration.
-        this.SetCafeMode(false);
+        // Preserve automatic fallback while the conflicting Saloon map is still active.
+        // Otherwise restore the normal Saloon integration after removing the Cafe.
+        if (this.saloonConflictDetected)
+        {
+            this.ApplyGideonLocation();
+            Game1.addHUDMessage(new HUDMessage("The More Drinks Cafe has been removed. Saloon conflict fallback remains enabled.", 2));
+            this.Monitor.Log("Cafe removed; retained Cafe/shed mode because the Saloon map conflict is still flagged.", LogLevel.Info);
+        }
+        else
+        {
+            this.SetCafeMode(false);
+            Game1.addHUDMessage(new HUDMessage("The More Drinks Cafe has been removed. Saloon Compatibility is now ON.", 2));
+        }
 
         Game1.playSound("axchop");
-        Game1.addHUDMessage(new HUDMessage("The More Drinks Cafe has been removed. Saloon Compatibility is now ON.", 2));
         this.Monitor.Log("The player deleted the completed More Drinks Cafe from the farm.", LogLevel.Info);
         Game1.activeClickableMenu = parent;
     }
