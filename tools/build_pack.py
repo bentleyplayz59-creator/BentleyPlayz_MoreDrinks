@@ -297,43 +297,42 @@ assert any(
 ), "The always-accessible Saloon entrance patch is missing from compatibility mode"
 
 
-# Cafe mode (Saloon Compatibility ON) has its own Gus storyline. Keep these patches
-# separate from the Saloon-mode content above: the two sets of dialogue/events are exclusive.
+# Cafe mode (Saloon Compatibility ON) has its own Gideon return storyline. Gus has
+# always been in Pelican Town and continues running the Saloon; Gideon is his long-lost
+# cousin who returns and takes charge of the new Cafe.
 _CAFE_MODE = {"BentleyPlayz.MoreDrinks/CafeMode": "true"}
 _CAFE_STORY_DIALOGUE = {
-    "Gus": "It's been a long time since I've had a restaurant of my own. I wasn't sure I'd get another chance. You built this place for me? I don't know how to thank you. I'll make it a welcoming home for everyone.$h",
-    "Abigail": "Gus is getting a restaurant of his own? After being away for so long, he must be thrilled to have a place to come back to.",
-    "Caroline": "It's wonderful that Gus has a restaurant of his own again. The town has missed having him around.$h",
-    "Emily": "A fresh start for Gus! I hope his new restaurant is filled with warmth, good food, and happy people.$h",
-    "Evelyn": "I think it's very kind that you built a restaurant for Gus. Everyone deserves a place where they feel welcome.",
-    "Lewis": "Gus has returned after a long absence, and the new restaurant will give him a place of his own. It's a generous thing you've done.",
-    "Robin": "I heard you built a restaurant for Gus. It's a lovely building, and I hope it brings him many happy years.",
-    "Shane": "Gus is back, huh? Good. Pelican Town could use another place where people can sit down and feel at home."
+    "Gus": "My cousin Gideon is finally back in Pelican Town. I've been keeping the Saloon going all this time, and now he'll have a place of his own to run.$h",
+    "Abigail": "Gideon is Gus's cousin? I heard he was away for ages. It's nice that he's finally back.",
+    "Caroline": "Gus must be happy to have his cousin Gideon back in town. That new cafe will give him a fresh start.$h",
+    "Emily": "A new cafe and a family reunion! I hope Gideon's return brings lots of happiness to Gus and everyone.",
+    "Evelyn": "It's lovely that Gus's cousin Gideon has returned. The cafe will be a welcoming place for him.",
+    "Lewis": "Gideon, Gus's cousin, has returned after a long absence. The new cafe should help him settle back into Pelican Town.",
+    "Robin": "I heard the new cafe is for Gus's cousin Gideon. It's good to see him returning to town after so long.",
+    "Shane": "So Gus's cousin Gideon's back? Good. Another place in town to get a decent drink sounds fine to me."
 }
 for _npc, _line in _CAFE_STORY_DIALOGUE.items():
     content["Changes"].append({
-        "LogName": f"Add Cafe-mode return story dialogue for {_npc}",
+        "LogName": f"Add Cafe-mode Gideon return story dialogue for {_npc}",
         "Action": "EditData",
         "Target": f"Characters/Dialogue/{_npc}",
         "Entries": {"Saloon_Entry": _line},
         "When": dict(_CAFE_MODE)
     })
 
-# The Cafe-mode scene is eligible only after the player has actually built the Cafe.
-# It plays in the Saloon on the first visit, introducing Gus's return and his new restaurant.
-_CAFE_STORY_EVENT_ID = "BentleyPlayz_MoreDrinks_CafeStory"
+# Gus has always been in Pelican Town; this scene welcomes his long-lost cousin Gideon.
+_CAFE_STORY_EVENT_ID = "BentleyPlayz_MoreDrinks_GideonReturn"
 _CAFE_STORY_EVENT = (
-    'continue/16 18/farmer 14 21 2 Gus 18 18 2/skippable/'
+    f'continue/16 18/farmer 14 21 2/Gus 18 18 2/{gideon_npc.NPC_ID} 16 18 2/skippable/'
     'pause 500/faceDirection Gus 2/faceDirection farmer 0/'
-    'speak Gus "It has been a long time since I had a restaurant of my own in Pelican Town."/'
-    'pause 500/speak Gus "I wasn\'t sure I would get the chance to come back and run a place again."/'
-    'pause 500/speak Gus "Then I heard what you did. You built a restaurant for me?"/'
-    'pause 500/speak Gus "Thank you. I want this to be a place where everyone feels welcome."/'
-    'pause 500/speak Gus "Gideon can keep helping with the drinks while I take care of the restaurant. We will make a good team."/'
-    'pause 500/speak Gus "I am looking forward to seeing this place full of familiar faces again."/end'
+    'speak Gus "Gideon! I can hardly believe you are finally back in Pelican Town. It has been too long, cousin."/'
+    f'pause 500/speak {gideon_npc.NPC_ID} "It is good to see you, Gus. I have missed this town and the people in it."/'
+    'pause 500/speak Gus "I have kept the Saloon going while you were away. The farmer built that new cafe so you can have a place of your own."/'
+    f'pause 500/speak {gideon_npc.NPC_ID} "A cafe of my own? You and the farmer have given me a real homecoming. I will take good care of it."/'
+    'pause 500/speak Gus "Then it is settled. You run the cafe, and I will be right here at the Saloon. It will be good having family close again."/end'
 )
 content["Changes"].append({
-    "LogName": "Play the Cafe-mode Gus return and restaurant welcome scene after the Cafe is built",
+    "LogName": "Play the Cafe-mode Gideon return and cafe welcome scene after the Cafe is built",
     "Action": "EditData",
     "Target": "Data/Events/Saloon",
     "Entries": {
@@ -342,8 +341,10 @@ content["Changes"].append({
     "When": dict(_CAFE_MODE)
 })
 assert len(_CAFE_STORY_DIALOGUE) == 8
-assert all(c.get("When") == _CAFE_MODE for c in content["Changes"] if c.get("LogName", "").startswith("Add Cafe-mode return story dialogue"))
-assert any(c.get("Target") == "Data/Events/Saloon" and c.get("When") == _CAFE_MODE and any(k.startswith(_CAFE_STORY_EVENT_ID + "/") for k in c.get("Entries", {})) for c in content["Changes"])
+assert f"speak {gideon_npc.NPC_ID} " in _CAFE_STORY_EVENT
+assert f"{gideon_npc.NPC_ID} 16 18 2/" in _CAFE_STORY_EVENT
+assert "Gus has returned" not in _CAFE_STORY_EVENT and "Gus is back" not in _CAFE_STORY_EVENT
+assert all(c.get("When") == _CAFE_MODE for c in content["Changes"] if c.get("LogName", "").startswith("Add Cafe-mode Gideon return story dialogue"))
 
 # Register a Robin-built, free Big Shed cafe. This uses the vanilla Big Shed
 # exterior and its larger Shed2 interior without modifying vanilla building costs.
@@ -386,7 +387,7 @@ assert "speak Gideon " not in _intro and "faceDirection Gideon " not in _intro, 
 
 manifest = {
  "Name":"BentleyPlayz More Drinks - Content",
- "Author":"BentleyPlayz","Version":"1.0.8",
+ "Author":"BentleyPlayz","Version":"1.0.9",
  "Description":"Content Patcher content for 50 coffees, 50 teas, the cafe building, and optional Saloon integration.",
  "UniqueID":"BentleyPlayz.MoreDrinks.Content",
  "Dependencies":[{"UniqueID":"BentleyPlayz.MoreDrinks","IsRequired":True}],
@@ -407,8 +408,8 @@ assert Image.open(ASSETS / "CafeExterior.png").size == (112, 128)
 (OUT/"Saloon_Collision_Grid.md").write_text("""# Saloon station collision grid
 
 Map: `Maps/Saloon`
-Solid, interactive footprint: `(16,19)`, **2 columns ÃÂ 1 row** (Buildings layer, unchanged).
-Decorative overlay: `(16,18)`, 2 columns ÃÂ 1 row (Front layer counter top, no action, no collision).
+Solid, interactive footprint: `(16,19)`, **2 columns ÃÂÃÂ 1 row** (Buildings layer, unchanged).
+Decorative overlay: `(16,18)`, 2 columns ÃÂÃÂ 1 row (Front layer counter top, no action, no collision).
 Coordinates use zero-based tile coordinates.
 
 | y | x=14 | x=15 | x=16 | x=17 | x=18 | x=19 |
