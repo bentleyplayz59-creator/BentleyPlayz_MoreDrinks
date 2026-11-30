@@ -345,8 +345,9 @@ internal sealed partial class ModEntry
                 return;
             }
 
-            int robinTileX = robin.getTileX();
-            int robinTileY = robin.getTileY();
+            // NPC positions are pixel coordinates; convert them to map tile coordinates.
+            int robinTileX = (int)(robin.Position.X / 64f);
+            int robinTileY = (int)(robin.Position.Y / 64f);
             Vector2[] adjacentTiles =
             {
                 new Vector2(robinTileX + 1, robinTileY),
@@ -357,7 +358,9 @@ internal sealed partial class ModEntry
             Vector2? arrivalTile = null;
             foreach (Vector2 candidate in adjacentTiles)
             {
-                if (robinLocation.isTilePassable(candidate, Game1.player))
+                if (robinLocation.isTilePassable(
+                    new xTile.Dimensions.Location((int)candidate.X, (int)candidate.Y),
+                    Game1.viewport))
                 {
                     arrivalTile = candidate;
                     break;
