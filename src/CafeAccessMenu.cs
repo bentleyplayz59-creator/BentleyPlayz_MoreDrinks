@@ -28,6 +28,9 @@ internal sealed partial class ModEntry
     private const int CafeGideonTileX = 9;
     private const int CafeGideonTileY = 6;
     private readonly HashSet<OptionsPage> cafeButtonPages = new();
+    private Building? pendingCafeDeletion;
+    private Farm? pendingCafeDeletionFarm;
+    private CafeAccessMenu? pendingCafeDeletionParent;
 
     private void RegisterCafeModeToken()
     {
@@ -265,6 +268,7 @@ internal sealed partial class ModEntry
                     Game1.activeClickableMenu = parent;
                     return;
                 }
+
                 Building? confirmedCafe = farm.buildings.FirstOrDefault(
                     building => building.buildingType.Value == CafeBuildingId);
                 if (confirmedCafe is null
@@ -276,37 +280,83 @@ internal sealed partial class ModEntry
                     Game1.activeClickableMenu = parent;
                     return;
                 }
-                // Move the farmer to a known safe vanilla interior before removing the Cafe.
-                // Abort deletion if the destination can't be resolved or the warp doesn't complete.
-                GameLocation? safeLocation = Game1.getLocationFromName("FarmHouse");
-                if (safeLocation is null)
+
+                GameLocation? cafeInterior = confirmedCafe.GetIndoors();
+                bool playerIsInsideCafe = cafeInterior is not null
+                    && (ReferenceEquals(Game1.currentLocation, cafeInterior)
+                        || Game1.currentLocation.NameOrUniqueName == cafeInterior.NameOrUniqueName);
+
+                // Only move the farmer when they're actually inside the Cafe. Use the
+                // interior's own exit warp so the destination is exactly the normal door tile.
+                if (playerIsInsideCafe)
                 {
-                    Game1.addHUDMessage(new HUDMessage("Couldn't find the farmhouse safe location. The Cafe was not deleted.", 3));
-                    Game1.playSound("cancel");
-                    Game1.activeClickableMenu = parent;
+                    var exitWarp = cafeInterior!.warps.FirstOrDefault(
+                        warp => warp.TargetName == farm.NameOrUniqueName);
+                    if (exitWarp is null)
+                    {
+                        Game1.addHUDMessage(new HUDMessage("Couldn't find the Cafe exit. The Cafe was not deleted.", 3));
+                        Game1.playSound("cancel");
+                        Game1.activeClickableMenu = parent;
+                        return;
+                    }
+
+                    this.pendingCafeDeletion = confirmedCafe;
+                    this.pendingCafeDeletionFarm = farm;
+                    this.pendingCafeDeletionParent = parent;
+                    Game1.activeClickableMenu = null;
+                    this.Monitor.Log(
+                        $"Cafe deletion queued: player is inside {cafeInterior.NameOrUniqueName}; warping through its exit to {exitWarp.TargetName} ({exitWarp.TargetX}, {exitWarp.TargetY}) before removal.",
+                        LogLevel.Info);
+                    Game1.warpFarmer(exitWarp.TargetName, exitWarp.TargetX, exitWarp.TargetY, false);
                     return;
                 }
 
-                Game1.warpFarmer(safeLocation.NameOrUniqueName, 3, 6, false);
-                if (Game1.currentLocation != safeLocation)
-                {
-                    Game1.addHUDMessage(new HUDMessage("Couldn't move you to safety. The Cafe was not deleted.", 3));
-                    Game1.playSound("cancel");
-                    Game1.activeClickableMenu = parent;
-                    return;
-                }
-
-                // Remove only this mod's Cafe; all other farm buildings remain untouched.
-                farm.buildings.Remove(confirmedCafe);
-
-                // Removing the Cafe always restores the non-Cafe Saloon configuration.
-                this.SetCafeMode(false);
-
-                Game1.playSound("axchop");
-                Game1.addHUDMessage(new HUDMessage("The More Drinks Cafe has been removed. Saloon Compatibility is now ON.", 2));
-                this.Monitor.Log("The player deleted the completed More Drinks Cafe from the farm.", LogLevel.Info);
-                Game1.activeClickableMenu = parent;
+                // Outside the Cafe: do not warp the player at all.
+                this.DeleteCafeBuilding(farm, confirmedCafe, parent);
             });
+    }
+
+    internal void CompletePendingCafeDeletion(GameLocation arrivedLocation)
+    {
+        Building? cafe = this.pendingCafeDeletion;
+        Farm? farm = this.pendingCafeDeletionFarm;
+        CafeAccessMenu? parent = this.pendingCafeDeletionParent;
+        if (cafe is null || farm is null)
+            return;
+
+        if (!ReferenceEquals(arrivedLocation, farm)
+            && arrivedLocation.NameOrUniqueName != farm.NameOrUniqueName)
+            return;
+
+        this.pendingCafeDeletion = null;
+        this.pendingCafeDeletionFarm = null;
+        this.pendingCafeDeletionParent = null;
+
+        if (!farm.buildings.Contains(cafe)
+            || cafe.daysOfConstructionLeft.Value > 0
+            || cafe.daysUntilUpgrade.Value > 0)
+        {
+            Game1.addHUDMessage(new HUDMessage("The Cafe could not be deleted because its state changed during the exit warp.", 3));
+            Game1.playSound("cancel");
+            Game1.activeClickableMenu = parent;
+            return;
+        }
+
+        this.DeleteCafeBuilding(farm, cafe, parent);
+    }
+
+    private void DeleteCafeBuilding(Farm farm, Building cafe, CafeAccessMenu? parent)
+    {
+        // Remove only this mod's Cafe; all other farm buildings remain untouched.
+        farm.buildings.Remove(cafe);
+
+        // Removing the Cafe always restores the non-Cafe Saloon configuration.
+        this.SetCafeMode(false);
+
+        Game1.playSound("axchop");
+        Game1.addHUDMessage(new HUDMessage("The More Drinks Cafe has been removed. Saloon Compatibility is now ON.", 2));
+        this.Monitor.Log("The player deleted the completed More Drinks Cafe from the farm.", LogLevel.Info);
+        Game1.activeClickableMenu = parent;
     }
 
     internal void OpenCafeBuilding(CafeAccessMenu parent)
