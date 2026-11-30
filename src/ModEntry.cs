@@ -19,6 +19,7 @@ internal sealed partial class ModEntry : Mod
     private string diagnosticPath = "";
     private string lastSmapiLog = "";
     private bool warnedAboutSmapiLog;
+    private bool pendingBookieShoutout;
     private CafeAccessMenu? pendingCafeParent;
     private string pendingCafeReturnLocation = "";
     private int pendingCafeReturnX;
@@ -69,7 +70,8 @@ internal sealed partial class ModEntry : Mod
         this.RunSafely("HunnyBwat shoutout GUI", () =>
         {
             Game1.drawObjectDialogue("SHOUTOUT TO HUNNYBWAT!\n\nA special shoutout to HunnyBwat, the Twitch streamer, for inspiring this drinks collection. Thanks for supporting the Stardew Valley community!");
-            this.WriteDiagnostic("INFO", "Displayed the HunnyBwat startup shoutout GUI.");
+            this.pendingBookieShoutout = true;
+            this.WriteDiagnostic("INFO", "Displayed the HunnyBwat startup shoutout GUI; Bookie565 shoutout queued separately.");
         });
     }
 
@@ -163,6 +165,16 @@ internal sealed partial class ModEntry : Mod
 
     private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
     {
+        // Show Bookie565 as a separate dialogue after the HunnyBwat shoutout is dismissed.
+        if (this.pendingBookieShoutout && Game1.activeClickableMenu is null)
+        {
+            this.pendingBookieShoutout = false;
+            this.RunSafely("Bookie565 shoutout GUI", () =>
+            {
+                Game1.drawObjectDialogue("SHOUTOUT TO BOOKIE565!\\n\\nA special shoutout to Bookie565 on Nexus Mods for trying More Drinks and reporting a mod conflict. Their feedback helped us identify a compatibility issue, and this updated version was developed with that issue in mind. Thanks for helping improve the mod!");
+                this.WriteDiagnostic("INFO", "Displayed the separate Bookie565 startup shoutout GUI.");
+            });
+        }
         // Gideon has no schedule file: he should remain at his configured service tile 24/7.
         // Re-resolve the live Cafe interior periodically because rebuilding the building creates
         // a new runtime location name. If the Cafe is missing or its interior isn't ready yet,

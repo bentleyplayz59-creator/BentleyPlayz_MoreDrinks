@@ -76,7 +76,9 @@ internal sealed partial class ModEntry
 
         this.cafeMapRefreshPending = true;
         Game1.addHUDMessage(new HUDMessage(
-            "Cafe mode saved. Saloon updates automatically on the next time or location change.",
+            enabled
+                ? "Saloon Compatibility is OFF. Cafe building and moving are now enabled."
+                : "Saloon Compatibility is ON. The Saloon is active; toggle it OFF to build or move the Cafe.",
             2));
 
         this.Monitor.Log($"Cafe compatibility mode changed to {(enabled ? "ON" : "OFF")}.", LogLevel.Info);
@@ -225,7 +227,7 @@ internal sealed partial class ModEntry
                 this.SetCafeMode(false);
 
                 Game1.playSound("axchop");
-                Game1.addHUDMessage(new HUDMessage("The More Drinks Cafe has been removed. Saloon Compatibility is now OFF.", 2));
+                Game1.addHUDMessage(new HUDMessage("The More Drinks Cafe has been removed. Saloon Compatibility is now ON.", 2));
                 this.Monitor.Log("The player deleted the completed More Drinks Cafe from the farm.", LogLevel.Info);
                 Game1.activeClickableMenu = parent;
             });
@@ -235,7 +237,7 @@ internal sealed partial class ModEntry
     {
         if (!this.CafeModeEnabled)
         {
-            Game1.addHUDMessage(new HUDMessage("Enable Saloon Compatibility before building the Cafe.", 3));
+            Game1.addHUDMessage(new HUDMessage("Turn Saloon Compatibility OFF to enable Cafe building.", 3));
             Game1.playSound("cancel");
             return;
         }
@@ -299,7 +301,7 @@ internal sealed partial class ModEntry
     {
         if (!this.CafeModeEnabled)
         {
-            Game1.addHUDMessage(new HUDMessage("Enable Saloon Compatibility before moving the Cafe.", 3));
+            Game1.addHUDMessage(new HUDMessage("Turn Saloon Compatibility OFF to enable Cafe moving.", 3));
             Game1.playSound("cancel");
             return;
         }
@@ -342,7 +344,7 @@ internal sealed class CafeAccessMenu : IClickableMenu
 {
     private int horizontalPadding = 24;
     private const int ButtonHeight = 46;
-    private const string Description = "ON restores the vanilla Saloon and moves Gideon into your built Cafe. OFF keeps the drinks counter in the Saloon.";
+    private const string Description = "ON keeps the Saloon active with the drinks counter. Turn this OFF to enable the buildable Cafe, its placement and moving options, and the Cafe storyline.";
     private const string Footer = "The Cafe takes one in-game day to build. Deleting it also removes everything placed inside.";
 
     private readonly ModEntry mod;
@@ -566,7 +568,7 @@ internal sealed class CafeAccessMenu : IClickableMenu
         DrawWrappedLines(b, this.descriptionLines, this.textLeft, this.descriptionTop, Game1.smallFont);
 
         IClickableMenu.drawTextureBox(b, this.toggleButton.bounds.X, this.toggleButton.bounds.Y, this.toggleButton.bounds.Width, this.toggleButton.bounds.Height, Color.White);
-        string toggleLabel = "Saloon Compatibility: " + (this.mod.CafeModeEnabled ? "ON" : "OFF");
+        string toggleLabel = "Saloon Compatibility: " + (this.mod.CafeModeEnabled ? "OFF" : "ON");
         float toggleWidth = Game1.smallFont.MeasureString(toggleLabel).X;
         b.DrawString(
             Game1.smallFont,
