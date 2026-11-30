@@ -198,11 +198,34 @@ internal sealed partial class ModEntry
                     Game1.activeClickableMenu = parent;
                     return;
                 }
+                // Move the farmer to a known safe vanilla interior before removing the Cafe.
+                // Abort deletion if the destination can't be resolved or the warp doesn't complete.
+                GameLocation? safeLocation = Game1.getLocationFromName("FarmHouse");
+                if (safeLocation is null)
+                {
+                    Game1.addHUDMessage(new HUDMessage("Couldn't find the farmhouse safe location. The Cafe was not deleted.", 3));
+                    Game1.playSound("cancel");
+                    Game1.activeClickableMenu = parent;
+                    return;
+                }
+
+                Game1.warpFarmer(safeLocation.NameOrUniqueName, 3, 6, false);
+                if (Game1.currentLocation != safeLocation)
+                {
+                    Game1.addHUDMessage(new HUDMessage("Couldn't move you to safety. The Cafe was not deleted.", 3));
+                    Game1.playSound("cancel");
+                    Game1.activeClickableMenu = parent;
+                    return;
+                }
+
                 // Remove only this mod's Cafe; all other farm buildings remain untouched.
                 farm.buildings.Remove(confirmedCafe);
-                this.ApplyGideonLocation();
+
+                // Removing the Cafe always restores the non-Cafe Saloon configuration.
+                this.SetCafeMode(false);
+
                 Game1.playSound("axchop");
-                Game1.addHUDMessage(new HUDMessage("The More Drinks Cafe has been removed.", 2));
+                Game1.addHUDMessage(new HUDMessage("The More Drinks Cafe has been removed. Saloon Compatibility is now OFF.", 2));
                 this.Monitor.Log("The player deleted the completed More Drinks Cafe from the farm.", LogLevel.Info);
                 Game1.activeClickableMenu = parent;
             });

@@ -414,7 +414,7 @@ assert len(GIDEON_RECIPE_MAIL) == 10
 
 manifest = {
  "Name":"BentleyPlayz More Drinks - Content",
- "Author":"BentleyPlayz","Version":"1.2.1",
+ "Author":"BentleyPlayz","Version":"1.2.2",
  "Description":"Content Patcher content for 100 coffees and teas, Gideon friendship recipes, the cafe building, and optional Saloon integration.",
  "UniqueID":"BentleyPlayz.MoreDrinks.Content",
  "Dependencies":[{"UniqueID":"BentleyPlayz.MoreDrinks","IsRequired":True}],
