@@ -278,6 +278,34 @@ internal sealed partial class ModEntry
             return;
         }
 
+        // Robin's published schedule: Tuesday exercise (unless raining), Summer 18 clinic,
+        // farm construction days, festivals/other schedule overrides, and shop hours.
+        // Spring 1 is Monday, so daysPlayed % 7 gives Monday=0 through Sunday=6.
+        int weekday = (int)(Game1.daysPlayed % 7);
+        bool isTuesday = weekday == 1;
+        bool isFriday = weekday == 4;
+        bool isSummer18 = Game1.currentSeason == "summer" && Game1.dayOfMonth == 18;
+        NPC? robin = Game1.getCharacterFromName("Robin");
+        bool robinAtCarpenterShop = robin is not null
+            && robin.currentLocation?.NameOrUniqueName == "ScienceHouse";
+        int shopClosingTime = isFriday ? 1600 : 1700;
+
+        if ((isTuesday && !Game1.isRaining)
+            || isSummer18
+            || !robinAtCarpenterShop
+            || Game1.timeOfDay < 900
+            || Game1.timeOfDay >= shopClosingTime)
+        {
+            Game1.addHUDMessage(new HUDMessage(
+                "Robin is not at her shop at this time. Please try again later.",
+                3));
+            Game1.playSound("cancel");
+            this.Monitor.Log(
+                $"Blocked the Cafe demolition shortcut because Robin is unavailable. Season={Game1.currentSeason}, day={Game1.dayOfMonth}, weekday={weekday}, time={Game1.timeOfDay}.",
+                LogLevel.Info);
+            return;
+        }
+
         GameLocation? mountain = Game1.getLocationFromName("Mountain");
         var robinShopWarp = mountain?.warps.FirstOrDefault(
             warp => warp.TargetName == "ScienceHouse");
