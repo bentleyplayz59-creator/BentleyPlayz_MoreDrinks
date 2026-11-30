@@ -258,10 +258,10 @@ def apply(content_dir):
         'pause 300/faceDirection farmer 0/faceDirection Gus 0/'
         'move Gus 0 -7 3/move Gus 7 0 3/move Gus 0 -3 3/move Gus -7 0 3/move Gus 0 1 3/'
         'pause 300/faceDirection Gus 1/faceDirection BentleyPlayz_Gideon 3/'
-        'speak Gus "Yo, cousin! You\\'re here!"/'
+        'speak Gus "Yo, cousin! You\'re here!"/'
         'pause 500/speak BentleyPlayz_Gideon "I made it home, Gus! And thank you, @. You helped give me a place to call my own."/'
-        'pause 500/speak Gus "It\\'s good to have you home, cousin. I\\'ll keep the Saloon running, and you make this cafe your own."/'
-        'pause 500/speak BentleyPlayz_Gideon "That\\'s the plan. Let\\'s get the coffee and tea brewing!"/end'
+        'pause 500/speak Gus "It\'s good to have you home, cousin. I\'ll keep the Saloon running, and you make this cafe your own."/'
+        'pause 500/speak BentleyPlayz_Gideon "That\'s the plan. Let\'s get the coffee and tea brewing!"/end'
     )
     content["Changes"].append({
         "LogName": "Play Gideon and Gus's cafe-opening reunion after construction",
