@@ -250,6 +250,27 @@ def apply(content_dir):
     content["Changes"].append({
         "LogName": "Make the cafe's vanilla Saloon red stools sittable",
         "Action": "EditData", "Target": "Data/ChairTiles", "Entries": dict(CHAIR_TILES)})
+    # The reunion is a separate scene inside the custom cafe map. It only becomes
+    # eligible after the Robin-built cafe is fully constructed, and it has no time window.
+    opening_event_id = "BentleyPlayz_MoreDrinks_CafeOpening"
+    opening_event = (
+        'continue/9 15/farmer 9 15 0/Gus 8 15 0/BentleyPlayz_Gideon 9 6 2/skippable/'
+        'pause 300/faceDirection farmer 0/faceDirection Gus 0/'
+        'move Gus 0 -7 3/move Gus 7 0 3/move Gus 0 -3 3/move Gus -7 0 3/move Gus 0 1 3/'
+        'pause 300/faceDirection Gus 1/faceDirection BentleyPlayz_Gideon 3/'
+        'speak Gus "Yo, cousin! You\\'re here!"/'
+        'pause 500/speak BentleyPlayz_Gideon "I made it home, Gus! And thank you, @. You helped give me a place to call my own."/'
+        'pause 500/speak Gus "It\\'s good to have you home, cousin. I\\'ll keep the Saloon running, and you make this cafe your own."/'
+        'pause 500/speak BentleyPlayz_Gideon "That\\'s the plan. Let\\'s get the coffee and tea brewing!"/end'
+    )
+    content["Changes"].append({
+        "LogName": "Play Gideon and Gus's cafe-opening reunion after construction",
+        "Action": "EditData",
+        "Target": "Data/Events/" + MAP_NAME,
+        "Entries": {
+            f'{opening_event_id}/GameStateQuery "BUILDINGS_CONSTRUCTED All {CAFE} 1 0 true"/!SawEvent {opening_event_id}': opening_event
+        }
+    })
     # Post-conditions: shop is unconditional, Saloon patches stay gated, nothing else was removed.
     shops = [c for c in content["Changes"] if c.get("Target") == "Data/Shops"]
     assert len(shops) == 1 and "When" not in shops[0] and "Update" not in shops[0]

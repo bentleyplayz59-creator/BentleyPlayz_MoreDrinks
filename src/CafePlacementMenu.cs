@@ -72,8 +72,8 @@ internal sealed class CafePlacementMenu : CarpenterMenu
                     // Our exit function restores the original map and parent menu.
                     DelayedAction.functionAfterDelay(() =>
                     {
-                        // BuildDays is zero for this blueprint. Once the placement transition
-                        // finishes, move Gideon into the newly created Cafe interior when ON.
+                        // The Cafe takes one in-game day to build. Reconciliation keeps Gideon at the
+                        // Saloon during construction and moves him into the Cafe when it is ready.
                         this.mod.ApplyGideonLocation();
                         this.exitThisMenu();
                     }, 2000);

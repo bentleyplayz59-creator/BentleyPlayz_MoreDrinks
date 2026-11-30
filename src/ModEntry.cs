@@ -94,8 +94,11 @@ internal sealed partial class ModEntry : Mod
         {
             var cafe = Game1.getFarm().buildings.FirstOrDefault(
                 building => building.buildingType.Value == CafeBuildingId);
-            target = cafe?.GetIndoors();
-            if (target is not null)
+            // Keep Gideon at the Saloon while the one-day Cafe construction is underway.
+            // Move him only after the building is complete and its interior is ready.
+            if (cafe is not null && cafe.daysOfConstructionLeft.Value <= 0)
+                target = cafe.GetIndoors();
+            if (target is not null && target != Game1.getLocationFromName("Saloon"))
             {
                 tileX = CafeGideonTileX;
                 tileY = CafeGideonTileY;

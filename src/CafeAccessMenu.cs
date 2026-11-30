@@ -129,42 +129,9 @@ internal sealed partial class ModEntry
 
     internal void ApplyGideonLocation()
     {
-        if (!Context.IsWorldReady)
-            return;
-        this.cachedGideon ??= Utility.fuzzyCharacterSearch("Gideon");
-        NPC? gideon = this.cachedGideon;
-        if (gideon is null)
-            return;
-
-        GameLocation? saloon = Game1.getLocationFromName("Saloon");
-        if (!this.cafeCompatibilityMode)
-        {
-            gideon.DefaultMap = "Saloon";
-            gideon.DefaultPosition = new Vector2(16 * 64, 18 * 64);
-            if (saloon is not null && !saloon.characters.Contains(gideon))
-                Game1.warpCharacter(gideon, "Saloon", new Vector2(16, 18));
-            return;
-        }
-
-        Building? cafe = Game1.getFarm().buildings.FirstOrDefault(p => p.buildingType.Value == CafeBuildingId);
-        if (cafe?.GetIndoors() is not GameLocation indoors)
-        {
-            saloon?.characters.Remove(gideon);
-            return;
-        }
-
-        gideon.DefaultMap = indoors.NameOrUniqueName;
-        gideon.DefaultPosition = new Vector2(CafeGideonTileX * 64, CafeGideonTileY * 64);
-        if (!indoors.characters.Contains(gideon))
-        {
-            Game1.warpCharacter(gideon, indoors.NameOrUniqueName, new Vector2(CafeGideonTileX, CafeGideonTileY));
-        }
-        else if ((int)(gideon.Position.X / 64f) != CafeGideonTileX || (int)(gideon.Position.Y / 64f) != CafeGideonTileY)
-        {
-            // Existing saves already have him inside the Cafe at the old tile; nudge him to the new one.
-            gideon.Position = new Vector2(CafeGideonTileX * 64, CafeGideonTileY * 64);
-            gideon.faceDirection(2);
-        }
+        // The shared reconciliation routine keeps Gideon at the Saloon until the
+        // Cafe's one-day construction is complete, then moves him into the interior.
+        this.ReconcileGideonLocation();
     }
 
     internal bool CafeExists()

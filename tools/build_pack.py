@@ -224,7 +224,7 @@ content = {
   {"LogName":"Add Willy drink dialogue","Action":"EditData","Target":"Characters/Dialogue/Willy","Entries":{"Saloon_Entry":"A good cup of tea is welcome after a day on the water. Gus has added some new ones."}},
   {"LogName":"Add Wizard drink dialogue","Action":"EditData","Target":"Characters/Dialogue/Wizard","Entries":{"Saloon_Entry":"Gus has expanded his collection of brews. Even ordinary drinks can have curious properties."}},
   {"LogName":"Play Gus's one-time sponsored coffee and tea introduction on the first Saloon visit","Action":"EditData","Target":"Data/Events/Saloon","Entries":{
-    "BentleyPlayz_MoreDrinks_GusIntro/Time 600 2600/!SawEvent BentleyPlayz_MoreDrinks_GusIntro": 'continue/16 18/farmer 14 21 2 Gus 18 18 2 BentleyPlayz_Gideon 16 18 2/skippable/pause 500/faceDirection Gus 2/faceDirection BentleyPlayz_Gideon 2/faceDirection farmer 0/speak Gus "Hey, @! I have some exciting news for you!"/pause 500/speak Gus "The Stardrop Saloon has a brand-new coffee and tea menu!"/pause 500/speak Gus "We got sponsored by Bentley Playz! He taught me how to make all of these new drinks."/pause 500/speak Gus "There are 50 coffees and 50 teas, and every one has its own special boost."/pause 500/speak Gus "You can try them all at the new kiosk right here in the Saloon!"/pause 500/speak Gus "Before you go, I want you to meet someone. This is my cousin, Gideon! He just got back after a year with the Ferngill Republic\'s supply corps, making sure the troops had hot meals and a little comfort from home. He\'s ready for a quieter life in Pelican Town, and he\'ll be running the drink shop from now on."/pause 500/speak BentleyPlayz_Gideon "Hi, I\'m Gideon. It\'s nice to meet you! I\'ll be looking after the coffees and teas, so stop by whenever you\'re in the Saloon."/pause 500/speak Gus "I\'ll still be around, of course. But the drink counter is Gideon\'s responsibility now."/pause 500/speak BentleyPlayz_Gideon "And I\'ll be here every day. Looking forward to seeing you!"/pause 500/emote Gus 20/end'
+    "BentleyPlayz_MoreDrinks_GusIntro/!SawEvent BentleyPlayz_MoreDrinks_GusIntro": 'continue/16 18/farmer 14 21 2 Gus 18 18 2 BentleyPlayz_Gideon 16 18 2/skippable/pause 500/faceDirection Gus 2/faceDirection BentleyPlayz_Gideon 2/faceDirection farmer 0/speak Gus "Hey, @! I have some exciting news for you!"/pause 500/speak Gus "The Stardrop Saloon has a brand-new coffee and tea menu!"/pause 500/speak Gus "We got sponsored by Bentley Playz! He taught me how to make all of these new drinks."/pause 500/speak Gus "There are 50 coffees and 50 teas, and every one has its own special boost."/pause 500/speak Gus "You can try them all at the new kiosk right here in the Saloon!"/pause 500/speak Gus "Before you go, I want you to meet someone. This is my cousin, Gideon! He just got back after a year with the Ferngill Republic\'s supply corps, making sure the troops had hot meals and a little comfort from home. He\'s ready for a quieter life in Pelican Town, and he\'ll be running the drink shop from now on."/pause 500/speak BentleyPlayz_Gideon "Hi, I\'m Gideon. It\'s nice to meet you! I\'ll be looking after the coffees and teas, so stop by whenever you\'re in the Saloon."/pause 500/speak Gus "I\'ll still be around, of course. But the drink counter is Gideon\'s responsibility now."/pause 500/speak BentleyPlayz_Gideon "And I\'ll be here every day. Looking forward to seeing you!"/pause 500/emote Gus 20/end'
   }},
   {"LogName":"Place the redesigned coffee and tea counter in the Saloon","Action":"EditMap","Target":"Maps/Saloon",
    "FromFile":"assets/kiosk-overlay.tmx","FromArea":{"X":0,"Y":0,"Width":2,"Height":2},
@@ -297,54 +297,28 @@ assert any(
 ), "The always-accessible Saloon entrance patch is missing from compatibility mode"
 
 
-# Cafe mode (Saloon Compatibility ON) has its own Gideon return storyline. Gus has
-# always been in Pelican Town and continues running the Saloon; Gideon is his long-lost
-# cousin who returns and takes charge of the new Cafe.
+# Cafe mode (Saloon Compatibility ON) uses a two-part story:
+# Gus first asks the farmer to help build a cafe for his returning cousin Gideon.
+# The reunion scene itself is registered against the custom cafe interior after construction.
 _CAFE_MODE = {"BentleyPlayz.MoreDrinks/CafeMode": "true"}
-_CAFE_STORY_DIALOGUE = {
-    "Gus": "My cousin Gideon is finally back in Pelican Town. I've been keeping the Saloon going all this time, and now he'll have a place of his own to run.$h",
-    "Abigail": "Gideon is Gus's cousin? I heard he was away for ages. It's nice that he's finally back.",
-    "Caroline": "Gus must be happy to have his cousin Gideon back in town. That new cafe will give him a fresh start.$h",
-    "Emily": "A new cafe and a family reunion! I hope Gideon's return brings lots of happiness to Gus and everyone.",
-    "Evelyn": "It's lovely that Gus's cousin Gideon has returned. The cafe will be a welcoming place for him.",
-    "Lewis": "Gideon, Gus's cousin, has returned after a long absence. The new cafe should help him settle back into Pelican Town.",
-    "Robin": "I heard the new cafe is for Gus's cousin Gideon. It's good to see him returning to town after so long.",
-    "Shane": "So Gus's cousin Gideon's back? Good. Another place in town to get a decent drink sounds fine to me."
-}
-for _npc, _line in _CAFE_STORY_DIALOGUE.items():
-    content["Changes"].append({
-        "LogName": f"Add Cafe-mode Gideon return story dialogue for {_npc}",
-        "Action": "EditData",
-        "Target": f"Characters/Dialogue/{_npc}",
-        "Entries": {"Saloon_Entry": _line},
-        "When": dict(_CAFE_MODE)
-    })
-
-# Gus has always been in Pelican Town; this scene welcomes his long-lost cousin Gideon.
-_CAFE_STORY_EVENT_ID = "BentleyPlayz_MoreDrinks_GideonReturn"
-_CAFE_STORY_EVENT = (
-    f'continue/16 18/farmer 14 21 2/Gus 18 18 2/{gideon_npc.NPC_ID} 16 18 2/skippable/'
+_CAFE_PLAN_EVENT_ID = "BentleyPlayz_MoreDrinks_GideonCafePlan"
+_CAFE_PLAN_EVENT = (
+    'continue/16 18/farmer 14 21 2/Gus 18 18 2/skippable/'
     'pause 500/faceDirection Gus 2/faceDirection farmer 0/'
-    'speak Gus "Gideon! I can hardly believe you are finally back in Pelican Town. It has been too long, cousin."/'
-    f'pause 500/speak {gideon_npc.NPC_ID} "It is good to see you, Gus. I have missed this town and the people in it."/'
-    'pause 500/speak Gus "I have kept the Saloon going while you were away. The farmer built that new cafe so you can have a place of your own."/'
-    f'pause 500/speak {gideon_npc.NPC_ID} "A cafe of my own? You and the farmer have given me a real homecoming. I will take good care of it."/'
-    'pause 500/speak Gus "Then it is settled. You run the cafe, and I will be right here at the Saloon. It will be good having family close again."/eventSeen {_CAFE_STORY_EVENT_ID} false/end'
+    'speak Gus "Hey, @. I wanted to talk to you about my cousin Gideon."/'
+    'pause 500/speak Gus "He has been planning to come back to Pelican Town. He wants to serve coffee and tea, but he needs an establishment of his own."/'
+    'pause 500/speak Gus "I was thinking... maybe you could help him build a little cafe on your farm. It would give him a place to start fresh."/'
+    'pause 500/speak Gus "Once the building is ready, Gideon can come home and make it his own. I would really appreciate your help, @."/end'
 )
 content["Changes"].append({
-    "LogName": "Play the Cafe-mode Gideon return and cafe welcome scene after the Cafe is built",
+    "LogName": "Ask the farmer to build Gideon a cafe in Cafe mode",
     "Action": "EditData",
     "Target": "Data/Events/Saloon",
     "Entries": {
-        f'{_CAFE_STORY_EVENT_ID}/GameStateQuery "BUILDINGS_CONSTRUCTED All BentleyPlayz_MoreDrinks_Cafe 1 0 true"': _CAFE_STORY_EVENT
+        f'{_CAFE_PLAN_EVENT_ID}/!SawEvent {_CAFE_PLAN_EVENT_ID}': _CAFE_PLAN_EVENT
     },
     "When": dict(_CAFE_MODE)
 })
-assert len(_CAFE_STORY_DIALOGUE) == 8
-assert f"speak {gideon_npc.NPC_ID} " in _CAFE_STORY_EVENT
-assert f"{gideon_npc.NPC_ID} 16 18 2/" in _CAFE_STORY_EVENT
-assert "Gus has returned" not in _CAFE_STORY_EVENT and "Gus is back" not in _CAFE_STORY_EVENT
-assert all(c.get("When") == _CAFE_MODE for c in content["Changes"] if c.get("LogName", "").startswith("Add Cafe-mode Gideon return story dialogue"))
 
 # Register a Robin-built, free Big Shed cafe. This uses the vanilla Big Shed
 # exterior and its larger Shed2 interior without modifying vanilla building costs.
@@ -360,7 +334,7 @@ content["Changes"].append({
             "Builder": "Robin",
             "BuildCost": 0,
             "BuildMaterials": [],
-            "BuildDays": 0,
+            "BuildDays": 1,
             "Size": {"X": 7, "Y": 3},
             "HumanDoor": {"X": 3, "Y": 2},
             "IndoorMap": "Shed2",
@@ -371,6 +345,7 @@ content["Changes"].append({
 })
 assert content["Changes"][-1]["Entries"]["BentleyPlayz_MoreDrinks_Cafe"]["Texture"] == "Mods/{{ModId}}/CafeExterior"
 assert content["Changes"][-1]["Entries"]["BentleyPlayz_MoreDrinks_Cafe"]["IndoorMap"] == "Shed2"
+assert content["Changes"][-1]["Entries"]["BentleyPlayz_MoreDrinks_Cafe"]["BuildDays"] == 1
 assert content["Changes"][-1]["Entries"]["BentleyPlayz_MoreDrinks_Cafe"]["BuildCondition"] == "{{BentleyPlayz.MoreDrinks/CafeMode}}, BUILDINGS_CONSTRUCTED All BentleyPlayz_MoreDrinks_Cafe 0 0 true"
 
 # Build-time guard: event scripts address NPCs by their INTERNAL id (the Data/Characters
@@ -387,7 +362,7 @@ assert "speak Gideon " not in _intro and "faceDirection Gideon " not in _intro, 
 
 manifest = {
  "Name":"BentleyPlayz More Drinks - Content",
- "Author":"BentleyPlayz","Version":"1.0.9",
+ "Author":"BentleyPlayz","Version":"1.1.0",
  "Description":"Content Patcher content for 50 coffees, 50 teas, the cafe building, and optional Saloon integration.",
  "UniqueID":"BentleyPlayz.MoreDrinks.Content",
  "Dependencies":[{"UniqueID":"BentleyPlayz.MoreDrinks","IsRequired":True}],
@@ -399,7 +374,7 @@ manifest = {
 (OUT/"README.md").write_text(
  "# BentleyPlayz More Drinks\\n\\nOne combined SMAPI mod folder with a Code DLL and Content Patcher content. "
  "Adds 50 coffees and 50 teas, each with its own 16x16 sprite, positive Edibility, and a unique buff profile. "
- "The custom shop has unlimited stock and is opened by a distinct 2x1 coffee-and-tea station with a readable DRINKS sign at (16,19) and (17,19). Gus introduces the menu in a one-time-per-save event on the first Saloon visit.\\n",
+ "The custom shop has unlimited stock and is opened by a distinct 2x1 coffee-and-tea station with a readable DRINKS sign at (16,19) and (17,19). Normal mode keeps Gus’s original Saloon introduction; Cafe mode has a cafe-planning scene followed by a separate opening scene when the cafe is finished.\\n",
  encoding="utf-8")
 assert len(objects)==len(buffs)==len(stock)==len(catalog)==100
 assert len(seen_effects)==100
