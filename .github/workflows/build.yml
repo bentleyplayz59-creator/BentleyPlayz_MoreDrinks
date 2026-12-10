@@ -3,12 +3,13 @@ name: Build BentleyPlayz More Drinks
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
     branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -118,6 +119,24 @@ jobs:
             false
           fi
           echo "Packaging file checks passed; generated Content Patcher data was validated by tools/build_pack.py."
+      - name: Create combined preview ZIP for GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          VERSION=$(jq -r '.Version' Code/manifest.json)
+          (cd release && zip -r "../BentleyPlayz_MoreDrinks-${VERSION}.zip" BentleyPlayz_MoreDrinks BentleyPlayz_MoreDrinks_Content)
+          python - <<'PY'
+          from zipfile import ZipFile
+          from pathlib import PurePosixPath
+          path = "BentleyPlayz_MoreDrinks-" + __import__("json").load(open("Code/manifest.json"))["Version"] + ".zip"
+          with ZipFile(path) as z:
+              names = [n for n in z.namelist() if n.strip("/")]
+              roots = {PurePosixPath(n).parts[0] for n in names}
+              assert roots == {"BentleyPlayz_MoreDrinks", "BentleyPlayz_MoreDrinks_Content"}, roots
+              for root in roots:
+                  assert root + "/manifest.json" in names
+          print("Validated both installable package roots in", path)
+          PY
+
       - name: Upload installable mod folder as artifact
         uses: actions/upload-artifact@v7.0.2
         with:
@@ -125,3 +144,16 @@ jobs:
           path: release/
           if-no-files-found: error
           include-hidden-files: true
+
+      - name: Publish preview GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: BentleyPlayz More Drinks ${{ github.ref_name }}
+          body: |
+            Development preview containing the SMAPI code mod and Content Patcher pack.
+
+            This project is still under development; test on a backed-up save and report issues before treating it as stable.
+          files: BentleyPlayz_MoreDrinks-*.zip
+          prerelease: true
+          fail_on_unmatched_files: true
