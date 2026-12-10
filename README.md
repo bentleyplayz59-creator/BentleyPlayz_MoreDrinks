@@ -8,6 +8,7 @@
 </p>
 
 <p align="center">
+  <a href="https://nightly.link/bentleyplayz59-creator/BentleyPlayz_MoreDrinks/workflows/build/main/BentleyPlayz_MoreDrinks.zip"><img src="https://img.shields.io/badge/DOWNLOAD-Latest%20Build-16A34A?style=for-the-badge&logo=githubactions" alt="Download latest successful build artifact" /></a>
   <a href="https://github.com/bentleyplayz59-creator/BentleyPlayz_MoreDrinks/releases"><img src="https://img.shields.io/badge/PREVIEW%20BUILDS-GitHub%20Releases-7C3AED?style=for-the-badge&logo=github" alt="Preview releases" /></a>
   &nbsp; <a href="https://discord.gg/g88sJZpdq9">Discord Support</a>
 </p>
