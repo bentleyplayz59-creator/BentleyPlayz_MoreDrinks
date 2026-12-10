@@ -1,5 +1,20 @@
 # BentleyPlayz More Drinks
 
+<p align="center">
+  <img src="https://img.shields.io/badge/BentleyPlayz-Creator-8B5CF6?style=for-the-badge" alt="BentleyPlayz Creator" />
+  <img src="https://img.shields.io/badge/Stardew%20Valley-1.6-2EA44F?style=for-the-badge" alt="Stardew Valley 1.6" />
+  <img src="https://img.shields.io/badge/SMAPI-4.x-2563EB?style=for-the-badge" alt="SMAPI 4.x" />
+  <img src="https://img.shields.io/github/actions/workflow/status/bentleyplayz59-creator/BentleyPlayz_MoreDrinks/build.yml?branch=main&style=for-the-badge&label=build" alt="Build status" />
+</p>
+
+<p align="center">
+  <a href="https://github.com/bentleyplayz59-creator/BentleyPlayz_MoreDrinks/releases"><img src="https://img.shields.io/badge/PREVIEW%20BUILDS-GitHub%20Releases-7C3AED?style=for-the-badge&logo=github" alt="Preview releases" /></a>
+  &nbsp; <a href="https://discord.gg/g88sJZpdq9">Discord Support</a>
+</p>
+
+> **Development project:** The current README identifies the Saloon counter's visual redesign as the active priority. Treat builds as previews until the redesign and in-game testing are complete.
+
+
 A Stardew Valley 1.6.15 mod project by Bentley Playz, targeting SMAPI on Android as well as compatible desktop installations.
 
 ## Project goals
@@ -37,3 +52,8 @@ Gus's intro event now also says: "I won't be running the drink shop. My cousin, 
 - Preserve vanilla Saloon functionality and Gus's existing stock.
 - Use the repository's researched game assets and references rather than guessing about map layout or tile usage.
 - The 100 drink recipes use vanilla coffee/green tea bases and verified vanilla ingredients. Recipe unlocks are grouped into ten-heart milestones, ten recipes per milestone.
+
+
+## Support
+
+For development updates or help, join the [BentleyPlayz Discord Support Server](https://discord.gg/g88sJZpdq9).
