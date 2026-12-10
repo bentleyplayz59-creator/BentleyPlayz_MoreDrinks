@@ -44,6 +44,18 @@ Gus's intro event now also says: "I won't be running the drink shop. My cousin, 
 - Art: `tools/gideon_art.py` builds the sprite sheet and portraits from the vanilla Gus files in `WHITE_COKE/`.
 - NPC data, dialogue and patches: `tools/gideon_npc.py` (called from `tools/build_pack.py`).
 
+## Preview download and installation
+
+The current preview is published on the [GitHub Releases page](https://github.com/bentleyplayz59-creator/BentleyPlayz_MoreDrinks/releases) as `BentleyPlayz_MoreDrinks-1.2.3.zip`.
+
+This archive contains two separate SMAPI mod folders:
+- `BentleyPlayz_MoreDrinks/` — the code mod and its DLL.
+- `BentleyPlayz_MoreDrinks_Content/` — the Content Patcher pack.
+
+Extract the ZIP and copy **both folders directly into the game's `Mods/` directory**. Do not put the ZIP itself in Mods or nest either folder inside the other. Install Content Patcher as a required dependency.
+
+This is a development preview, not a stable release. Back up your save before testing and report problems in the Discord support server.
+
 ## Development notes
 
 - Target game version: Stardew Valley 1.6.15.3.
