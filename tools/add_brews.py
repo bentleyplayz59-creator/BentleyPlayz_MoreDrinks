@@ -4,9 +4,9 @@
 Run after tools/build_pack.py: python tools/add_brews.py <content pack dir>
 The original 100 drinks and Drinks.png are not modified.
 """
-import json, sys
+import colorsys, json, sys
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image
 
 # (name, description, price, edibility, minutes, colour, effects)
 VODKAS = [
@@ -36,29 +36,34 @@ BEERS = [
 # Cooking ingredients: vodkas use Potato (192), beers use Wheat (262), plus one flavour.
 VODKA_FLAVORS = [283, 260, 268, 282, 80, 152, 254, 412, 635, 410]
 BEER_FLAVORS = [304, 270, 372, 382, 404, 284, 418, 340, 399, 414]
-OUTLINE=(48,32,32,255)
+# Vanilla springobjects sprites: Beer (346), Pale Ale (303), Wine (348).
+SPRINGOBJECTS = Path(__file__).resolve().parents[1]/"reference-assets"/"Maps_springobjects.png"
+PALE_ALE_STYLE = {2, 5, 6, 8}  # beers served in the Pale Ale glass
 
-def shade(c, k):
-    return tuple(max(0,min(255,v+k)) for v in c)+(255,)
+def vanilla(index):
+    x,y=index%24*16,index//24*16
+    return Image.open(SPRINGOBJECTS).convert("RGBA").crop((x,y,x+16,y+16))
 
 def sprite(colour, vodka, n):
-    im=Image.new("RGBA",(16,16),(0,0,0,0)); d=ImageDraw.Draw(im)
-    if vodka:
-        d.rectangle((6,1,9,2),fill=(196,200,208,255),outline=OUTLINE)
-        d.rectangle((6,2,9,6),fill=shade(colour,60),outline=OUTLINE)
-        d.rectangle((4,5,11,14),fill=shade(colour,0),outline=OUTLINE)
-        d.line((5,7,5,13),fill=shade(colour,70))
-        d.rectangle((6,8,10,12),fill=(244,238,220,255))
-    else:
-        d.rectangle((10,7,13,12),outline=OUTLINE)
-        d.rectangle((2,4,10,14),fill=shade(colour,0),outline=OUTLINE)
-        d.line((3,6,3,13),fill=shade(colour,70))
-        d.rectangle((2,2,10,5),fill=(250,242,218,255),outline=OUTLINE)
-        d.rectangle((5,8,9,12),fill=shade(colour,-50))
-    # Four-bit mark so every label is different.
-    for bit,(x,y) in enumerate(((7,9),(9,9),(7,11),(9,11))):
-        if (n+1)>>bit & 1:
-            d.point((x-(0 if vodka else 1),y),fill=shade(colour,-20 if vodka else 110))
+    index=348 if vodka else (303 if n in PALE_ALE_STYLE else 346)
+    im=vanilla(index); px=im.load()
+    th,ts,tv=colorsys.rgb_to_hsv(*(c/255 for c in colour))
+    for y in range(16):
+        for x in range(16):
+            r,g,b,a=px[x,y]
+            if not a:
+                continue
+            h,s,v=colorsys.rgb_to_hsv(r/255,g/255,b/255)
+            if v<0.3:
+                continue  # outline
+            if vodka:
+                liquid=0.6<=h<=0.85 and s>0.3 and not (5<=x<=10 and 5<=y<=10 and s<0.5)
+            else:
+                foam=index==346 and y<=5 or index==303 and y<=4
+                liquid=not foam and s>0.3
+            if liquid:
+                rgb=colorsys.hsv_to_rgb(th,min(1,s*ts/0.8),min(1,v*min(1.1,tv/0.85)))
+                px[x,y]=tuple(round(c*255) for c in rgb)+(a,)
     return im
 
 def main(pack):
