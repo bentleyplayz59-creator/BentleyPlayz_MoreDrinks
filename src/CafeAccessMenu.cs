@@ -223,6 +223,11 @@ internal sealed partial class ModEntry
         if (!this.cafeButtonPages.Add(page))
             return;
 
+        page.options.Add(new OptionsButton("More Drinks Settings", () =>
+        {
+            Game1.activeClickableMenu = new MoreDrinksSettingsMenu(this);
+        }));
+
         page.options.Add(new OptionsButton("Cafe Settings", () =>
         {
             Game1.activeClickableMenu = new CafeAccessMenu(this);
