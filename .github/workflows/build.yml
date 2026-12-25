@@ -70,6 +70,9 @@ jobs:
             false
           }
 
+      - name: Add vodka and beer drinks
+        run: python tools/add_brews.py dist/BentleyPlayz_MoreDrinks/Content
+
       - name: Generate redesigned cafe exterior (overrides legacy CafeExterior.png)
         run: |
           ASSET=dist/BentleyPlayz_MoreDrinks/Content/assets/CafeExterior.png
@@ -100,6 +103,7 @@ jobs:
             release/BentleyPlayz_MoreDrinks_Content/manifest.json \
             release/BentleyPlayz_MoreDrinks_Content/content.json \
             release/BentleyPlayz_MoreDrinks_Content/assets/Drinks.png \
+            release/BentleyPlayz_MoreDrinks_Content/assets/Brews.png \
             release/BentleyPlayz_MoreDrinks_Content/assets/Kiosk.png \
             release/BentleyPlayz_MoreDrinks_Content/assets/CafeExterior.png \
             release/BentleyPlayz_MoreDrinks_Content/assets/cafe-interior.tmx \
