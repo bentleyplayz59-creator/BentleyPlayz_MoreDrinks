@@ -33,6 +33,9 @@ BEERS = [
  ("Hop Rush IPA","Bitter and lively.",270,12,240,(214,128,44),{"Speed":2,"Attack":1}),
  ("Winter Ale","Spiced for long cold nights.",310,22,720,(140,60,48),{"Defense":5,"Attack":-1}),
 ]
+# Cooking ingredients: vodkas use Potato (192), beers use Wheat (262), plus one flavour.
+VODKA_FLAVORS = [283, 260, 268, 282, 80, 152, 254, 412, 635, 410]
+BEER_FLAVORS = [304, 270, 372, 382, 404, 284, 418, 340, 399, 414]
 OUTLINE=(48,32,32,255)
 
 def shade(c, k):
@@ -67,7 +70,9 @@ def main(pack):
     objects=change("Data/Objects")["Entries"]
     buffs=change("Data/Buffs")["Entries"]
     stock=change("Data/Shops")["Entries"]["BentleyPlayz_MoreDrinks"]["Items"]
-    assert len(objects)==len(buffs)==len(stock)==100, "expected the original 100 drinks"
+    recipes=change("Data/CookingRecipes")["Entries"]
+    mail=change("Data/Mail")["Entries"]
+    assert len(objects)==len(buffs)==len(stock)==len(recipes)==100, "expected the original 100 drinks"
     seen={tuple(sorted(b["Effects"].items())) for b in buffs.values()}
     sheet=Image.new("RGBA",(160,32),(0,0,0,0))
     drinks=[("Vodka",n,d) for n,d in enumerate(VODKAS)]+[("Beer",n,d) for n,d in enumerate(BEERS)]
@@ -85,18 +90,33 @@ def main(pack):
             "ContextTags":["drink","drink_"+kind.lower(),"bentleyplayz_more_drinks"]}
         buffs[item_id+"_Buff"]={
             "DisplayName":name+" Boost","Description":text,"Duration":minutes*1000,
-            "IconTexture":"TileSheets\\BuffsIcons","IconSpriteIndex":index,"Effects":effects}
+            "IconTexture":"TileSheets\\BuffsIcons","IconSpriteIndex":index,"Effects":effects,
+            "GlowColor":"#%02X%02X%02X" % colour}
         stock.append({"Id":item_id+"_ShopStock","ItemId":"(O)"+item_id,"Price":price})
+        base,flavor=(192,VODKA_FLAVORS[n]) if kind=="Vodka" else (262,BEER_FLAVORS[n])
+        recipes[item_id]=f"{base} 1 {flavor} 1/1 1/{item_id}/none/"
         catalog.append({"id":item_id,"name":name,"type":kind,"price":price,"edibility":edibility,
             "energy":round(edibility*2.5,2),"health":round(edibility*1.125,2),
             "buff_duration_minutes":minutes,"effects":effects,"sprite_index":index})
+    # One letter per Gideon heart: one vodka and one beer recipe each.
+    triggers={}
+    for level in range(1,11):
+        mail_id=f"BentleyPlayz_Gideon_Brews_{level:02d}"
+        tokens="^".join(f"%item cookingRecipe BentleyPlayz_{kind}_{level:02d} %%" for kind in ("Vodka","Beer"))
+        mail[mail_id]=(f"Hey, @! I've been working on the grown-up side of the menu. Here's a vodka recipe and a beer recipe.^"
+            f"{tokens}[#]Gideon's Brew Notes - {level} Heart")
+        triggers[mail_id]={"Id":mail_id,"Trigger":"DayStarted",
+            "Condition":f"PLAYER_HEARTS Current BentleyPlayz_Gideon {level}",
+            "Actions":[f"AddMail Current {mail_id} tomorrow"]}
+    content["Changes"].append({"LogName":"Send Gideon's vodka and beer recipe letters",
+        "Action":"EditData","Target":"Data/TriggerActions","Entries":triggers})
     sheet.save(pack/"assets"/"Brews.png",optimize=True)
     content["Changes"].insert(0,{"LogName":"Load vodka and beer sprites","Action":"Load",
         "Target":"Mods/{{ModId}}/Brews","FromFile":"assets/Brews.png"})
-    assert len(objects)==len(buffs)==len(stock)==len(catalog)==120
+    assert len(objects)==len(buffs)==len(stock)==len(recipes)==len(catalog)==120
     (pack/"content.json").write_text(json.dumps(content,indent=2,ensure_ascii=False),encoding="utf-8")
     (pack/"drink_catalog.json").write_text(json.dumps(catalog,indent=2,ensure_ascii=False),encoding="utf-8")
-    print("Added 20 vodka and beer drinks.")
+    print("Added 20 vodka and beer drinks with recipes and glow effects.")
 
 if __name__=="__main__":
     main(sys.argv[1])
