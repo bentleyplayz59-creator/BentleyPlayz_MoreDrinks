@@ -55,6 +55,7 @@ internal sealed partial class ModEntry : Mod
         this.RunSafely("GameLaunched diagnostics", () =>
         {
             this.RegisterCafeModeToken();
+            this.RegisterGmcmConfig();
             bool loaded = this.Helper.ModRegistry.IsLoaded(ContentPackId);
             string message = loaded
                 ? $"Content Patcher pack '{ContentPackId}' detected."
@@ -67,6 +68,7 @@ internal sealed partial class ModEntry : Mod
     private void OnSaveLoaded(object? sender, SaveLoadedEventArgs e)
     {
         this.LoadCafeMode();
+        this.ResetDailyAlcoholTracking();
         this.ReconcileGideonLocation();
         this.QueueGideonRecipeMail();
         this.WriteDiagnostic("INFO", "Save loaded. Runtime diagnostics are active for this session.");
@@ -107,6 +109,7 @@ internal sealed partial class ModEntry : Mod
 
     private void OnDayStarted(object? sender, DayStartedEventArgs e)
     {
+        this.ResetDailyAlcoholTracking();
         this.RunSafely("Gideon recipe progression", this.QueueGideonRecipeMail);
     }
 
@@ -190,6 +193,8 @@ internal sealed partial class ModEntry : Mod
 
     private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
     {
+        this.TrackAlcoholConsumptionTick();
+        this.ApplyAlcoholFirstShopOrdering();
 
         if (this.pendingSaloonMapValidationTicks > 0 && --this.pendingSaloonMapValidationTicks == 0)
         {
