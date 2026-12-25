@@ -25,6 +25,20 @@ internal sealed partial class ModEntry
         "(O)303"  // Pale Ale
     };
 
+    private static readonly string[] AlcoholicIdTokens =
+    {
+        "alcohol",
+        "ale",
+        "beer",
+        "wine",
+        "mead",
+        "porter",
+        "pilsner",
+        "bock",
+        "ipa",
+        "wheat"
+    };
+
     private int dailyAlcoholConsumed;
     private bool heartAttackTriggeredToday;
     private string lastTrackedItemId = "";
@@ -49,6 +63,16 @@ internal sealed partial class ModEntry
         // Check context tags / categories reliably (no display-name matching).
         if (obj.HasContextTag("alcohol_item") || obj.HasContextTag("alcoholic_drink") || obj.HasContextTag("booze_item"))
             return true;
+
+        // Match custom mod object IDs (e.g., BentleyPlayz.MoreDrinks_Winter_Ale, etc.) by ID token rather than display name.
+        if (!string.IsNullOrEmpty(itemId) && itemId.Contains("BentleyPlayz", StringComparison.OrdinalIgnoreCase))
+        {
+            foreach (string token in AlcoholicIdTokens)
+            {
+                if (itemId.Contains(token, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+        }
 
         if (obj is ColoredObject colored && colored.Category == StardewValley.Object.artisanGoodsCategory
             && !string.IsNullOrEmpty(qualifiedId) && qualifiedId.Contains("Alcohol", StringComparison.OrdinalIgnoreCase))
@@ -76,7 +100,6 @@ internal sealed partial class ModEntry
         string currentId = current?.QualifiedItemId ?? "";
         int currentStack = current?.Stack ?? 0;
 
-        // Detect single-item consumption of an active alcoholic drink (e.g., eating/drinking from hotbar).
         if (!string.IsNullOrEmpty(this.lastTrackedItemId)
             && this.lastTrackedItemId == currentId
             && currentStack < this.lastTrackedStack
@@ -118,7 +141,6 @@ internal sealed partial class ModEntry
 
         this.WriteDiagnostic("WARN", $"Heart Attack Mode triggered at {this.dailyAlcoholConsumed} drinks (threshold {this.Config.DrinksThreshold}). Starting staged Hospital cutscene.");
 
-        // Stabilize recovery stats and clear active food buffs before fading out.
         Game1.player.health = Math.Max(1, Game1.player.maxHealth / 4);
         Game1.player.Stamina = Math.Max(1f, Game1.player.MaxStamina * 0.25f);
         Game1.player.buffs.Remove("food");

@@ -14,56 +14,64 @@ internal sealed partial class ModEntry
 {
     private void RegisterGmcmConfig()
     {
-        var gmcm = this.Helper.ModRegistry.GetApi<IGenericModConfigMenuApi>("spacechase0.GenericModConfigMenu");
-        if (gmcm is null)
+        try
         {
-            this.Monitor.Log("Generic Mod Config Menu not installed; built-in More Drinks Settings menu remains available.", LogLevel.Trace);
-            return;
-        }
-
-        gmcm.Register(
-            mod: this.ModManifest,
-            reset: () =>
+            var gmcm = this.Helper.ModRegistry.GetApi<IGenericModConfigMenuApi>("spacechase0.GenericModConfigMenu");
+            if (gmcm is null)
             {
-                this.Config.HeartAttackMode = false;
-                this.Config.DrinksThreshold = ModConfig.DefaultDrinks;
-                this.Config.AlcoholFirstInShops = false;
-                this.SaveSettings();
-            },
-            save: () => this.SaveSettings(),
-            titleScreenOnly: false
-        );
+                this.Monitor.Log("Generic Mod Config Menu not installed; built-in More Drinks Settings menu remains available.", LogLevel.Trace);
+                return;
+            }
 
-        gmcm.AddBoolOption(
-            mod: this.ModManifest,
-            getValue: () => this.Config.HeartAttackMode,
-            setValue: value => this.Config.HeartAttackMode = value,
-            name: () => "Heart Attack Mode",
-            tooltip: () => "Disabled by default. Passing out from consuming too many alcoholic drinks in one day reuses native recovery.",
-            fieldId: "HeartAttackMode"
-        );
+            gmcm.Register(
+                mod: this.ModManifest,
+                reset: () =>
+                {
+                    this.Config.HeartAttackMode = false;
+                    this.Config.DrinksThreshold = ModConfig.DefaultDrinks;
+                    this.Config.AlcoholFirstInShops = false;
+                    this.SaveSettings();
+                },
+                save: () => this.SaveSettings(),
+                titleScreenOnly: false
+            );
 
-        gmcm.AddNumberOption(
-            mod: this.ModManifest,
-            getValue: () => this.Config.DrinksThreshold,
-            setValue: value => this.Config.DrinksThreshold = Math.Clamp(value, ModConfig.MinDrinks, ModConfig.MaxDrinks),
-            name: () => "Daily Drink Threshold",
-            tooltip: () => "Qualifying alcoholic drinks per day before Heart Attack Mode triggers (1-20).",
-            min: ModConfig.MinDrinks,
-            max: ModConfig.MaxDrinks,
-            interval: 1,
-            fieldId: "DrinksThreshold"
-        );
+            gmcm.AddBoolOption(
+                mod: this.ModManifest,
+                getValue: () => this.Config.HeartAttackMode,
+                setValue: value => this.Config.HeartAttackMode = value,
+                name: () => "Heart Attack Mode",
+                tooltip: () => "Disabled by default. Passing out from consuming too many alcoholic drinks in one day triggers the Hospital cutscene.",
+                fieldId: "HeartAttackMode"
+            );
 
-        gmcm.AddBoolOption(
-            mod: this.ModManifest,
-            getValue: () => this.Config.AlcoholFirstInShops,
-            setValue: value => this.Config.AlcoholFirstInShops = value,
-            name: () => "Alcoholic Drinks First in Shops",
-            tooltip: () => "Move qualifying alcoholic drinks to the top of shop inventories while keeping stock and prices intact.",
-            fieldId: "AlcoholFirstInShops"
-        );
+            gmcm.AddNumberOption(
+                mod: this.ModManifest,
+                getValue: () => this.Config.DrinksThreshold,
+                setValue: value => this.Config.DrinksThreshold = Math.Clamp(value, ModConfig.MinDrinks, ModConfig.MaxDrinks),
+                name: () => "Daily Drink Threshold",
+                tooltip: () => "Qualifying alcoholic drinks per day before Heart Attack Mode triggers (1-20).",
+                min: ModConfig.MinDrinks,
+                max: ModConfig.MaxDrinks,
+                interval: 1,
+                fieldId: "DrinksThreshold"
+            );
 
-        this.WriteDiagnostic("INFO", "Registered optional Generic Mod Config Menu settings.");
+            gmcm.AddBoolOption(
+                mod: this.ModManifest,
+                getValue: () => this.Config.AlcoholFirstInShops,
+                setValue: value => this.Config.AlcoholFirstInShops = value,
+                name: () => "Alcoholic Drinks First in Shops",
+                tooltip: () => "Move qualifying alcoholic drinks to the top of shop inventories while keeping stock and prices intact.",
+                fieldId: "AlcoholFirstInShops"
+            );
+
+            this.WriteDiagnostic("INFO", "Registered optional Generic Mod Config Menu settings.");
+        }
+        catch (Exception ex)
+        {
+            this.Monitor.Log($"Failed to register Generic Mod Config Menu integration: {ex}", LogLevel.Warn);
+            this.WriteDiagnostic("WARN", $"GMCM registration failed: {ex.Message}");
+        }
     }
 }
