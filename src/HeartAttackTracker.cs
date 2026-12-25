@@ -36,13 +36,17 @@ internal sealed partial class ModEntry
         "pilsner",
         "bock",
         "ipa",
-        "wheat"
+        "wheat",
+        "stout",
+        "lager"
     };
 
     private int dailyAlcoholConsumed;
     private bool heartAttackTriggeredToday;
+    private Item? lastTrackedItem;
     private string lastTrackedItemId = "";
     private int lastTrackedStack;
+    private bool wasEatingLastTick;
 
     private HeartAttackSceneStage heartAttackStage = HeartAttackSceneStage.None;
     private int heartAttackStageTicks;
@@ -60,11 +64,9 @@ internal sealed partial class ModEntry
         if (!string.IsNullOrEmpty(itemId) && KnownAlcoholicQualifiedIds.Contains("(O)" + itemId))
             return true;
 
-        // Check context tags / categories reliably (no display-name matching).
         if (obj.HasContextTag("alcohol_item") || obj.HasContextTag("alcoholic_drink") || obj.HasContextTag("booze_item"))
             return true;
 
-        // Match custom mod object IDs (e.g., BentleyPlayz.MoreDrinks_Winter_Ale, etc.) by ID token rather than display name.
         if (!string.IsNullOrEmpty(itemId) && itemId.Contains("BentleyPlayz", StringComparison.OrdinalIgnoreCase))
         {
             foreach (string token in AlcoholicIdTokens)
@@ -87,8 +89,10 @@ internal sealed partial class ModEntry
         this.heartAttackTriggeredToday = false;
         this.heartAttackStage = HeartAttackSceneStage.None;
         this.heartAttackStageTicks = 0;
-        this.lastTrackedItemId = Game1.player?.CurrentItem?.QualifiedItemId ?? "";
-        this.lastTrackedStack = Game1.player?.CurrentItem?.Stack ?? 0;
+        this.lastTrackedItem = Game1.player?.CurrentItem;
+        this.lastTrackedItemId = this.lastTrackedItem?.QualifiedItemId ?? "";
+        this.lastTrackedStack = this.lastTrackedItem?.Stack ?? 0;
+        this.wasEatingLastTick = Game1.player?.isEating ?? false;
     }
 
     private void TrackAlcoholConsumptionTick()
@@ -99,18 +103,23 @@ internal sealed partial class ModEntry
         Item? current = Game1.player.CurrentItem;
         string currentId = current?.QualifiedItemId ?? "";
         int currentStack = current?.Stack ?? 0;
+        bool isEatingNow = Game1.player.isEating;
 
-        if (!string.IsNullOrEmpty(this.lastTrackedItemId)
-            && this.lastTrackedItemId == currentId
-            && currentStack < this.lastTrackedStack
-            && Game1.player.isEating)
+        if (!string.IsNullOrEmpty(this.lastTrackedItemId) && IsAlcoholicDrink(this.lastTrackedItem))
         {
-            if (IsAlcoholicDrink(current))
-                this.RecordAlcoholConsumed(current);
+            bool stackDecreased = this.lastTrackedItemId == currentId && currentStack < this.lastTrackedStack;
+            bool slotEmptiedWhileEating = string.IsNullOrEmpty(currentId) && this.lastTrackedStack == 1 && (isEatingNow || this.wasEatingLastTick);
+
+            if (stackDecreased || slotEmptiedWhileEating)
+            {
+                this.RecordAlcoholConsumed(this.lastTrackedItem);
+            }
         }
 
+        this.lastTrackedItem = current;
         this.lastTrackedItemId = currentId;
         this.lastTrackedStack = currentStack;
+        this.wasEatingLastTick = isEatingNow;
     }
 
     internal void RecordAlcoholConsumed(Item? item)

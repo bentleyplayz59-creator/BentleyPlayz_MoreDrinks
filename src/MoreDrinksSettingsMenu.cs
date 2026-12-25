@@ -9,9 +9,7 @@ namespace BentleyPlayz.MoreDrinks;
 
 internal sealed class MoreDrinksSettingsMenu : IClickableMenu
 {
-    private const int ButtonHeight = 48;
-    private const int SliderKnobSourceX = 420;
-    private const int SliderKnobSourceY = 441;
+    private const int ButtonHeight = 52;
 
     private readonly ModEntry mod;
     private readonly ClickableComponent heartAttackToggle;
@@ -30,7 +28,7 @@ internal sealed class MoreDrinksSettingsMenu : IClickableMenu
     private int contentWidth;
 
     public MoreDrinksSettingsMenu(ModEntry mod)
-        : base(0, 0, 760, 460, showUpperRightCloseButton: true)
+        : base(0, 0, 760, 480, showUpperRightCloseButton: true)
     {
         this.mod = mod;
         this.heartAttackToggle = new ClickableComponent(Rectangle.Empty, "heart-attack-toggle")
@@ -75,28 +73,28 @@ internal sealed class MoreDrinksSettingsMenu : IClickableMenu
 
     private void LayoutMenu()
     {
-        this.width = Math.Min(860, Math.Max(320, Game1.uiViewport.Width - 48));
-        this.height = Math.Min(500, Math.Max(420, Game1.uiViewport.Height - 40));
+        this.width = Math.Min(860, Math.Max(340, Game1.uiViewport.Width - 48));
+        this.height = Math.Min(500, Math.Max(430, Game1.uiViewport.Height - 40));
         Vector2 pos = Utility.getTopLeftPositionForCenteringOnScreen(this.width, this.height);
         this.xPositionOnScreen = (int)pos.X;
         this.yPositionOnScreen = (int)pos.Y;
-        this.left = this.xPositionOnScreen + 32;
-        this.contentWidth = Math.Max(180, this.width - 64);
+        this.left = this.xPositionOnScreen + 36;
+        this.contentWidth = Math.Max(200, this.width - 72);
 
         this.titleY = this.yPositionOnScreen + 24;
         this.descriptionY = this.titleY + 46;
         this.heartY = this.descriptionY + 44;
-        this.thresholdLabelY = this.heartY + 68;
+        this.thresholdLabelY = this.heartY + 72;
         int sliderRowY = this.thresholdLabelY + 34;
-        this.alcoholY = sliderRowY + 64;
-        this.footerY = this.alcoholY + 68;
+        this.alcoholY = sliderRowY + 68;
+        this.footerY = this.alcoholY + 72;
 
         this.heartAttackToggle.bounds = new Rectangle(this.left, this.heartY, this.contentWidth, ButtonHeight);
-        int controlSize = 44;
-        int gap = 12;
-        int trackWidth = Math.Max(80, this.contentWidth - (controlSize + gap) * 2);
+        int controlSize = 48;
+        int gap = 14;
+        int trackWidth = Math.Max(100, this.contentWidth - (controlSize + gap) * 2);
         this.thresholdMinus.bounds = new Rectangle(this.left, sliderRowY, controlSize, controlSize);
-        this.thresholdTrack.bounds = new Rectangle(this.left + controlSize + gap, sliderRowY + 12, trackWidth, 20);
+        this.thresholdTrack.bounds = new Rectangle(this.left + controlSize + gap, sliderRowY + 12, trackWidth, 24);
         this.thresholdPlus.bounds = new Rectangle(this.left + this.contentWidth - controlSize, sliderRowY, controlSize, controlSize);
         this.alcoholFirstToggle.bounds = new Rectangle(this.left, this.alcoholY, this.contentWidth, ButtonHeight);
 
@@ -251,13 +249,22 @@ internal sealed class MoreDrinksSettingsMenu : IClickableMenu
         DrawButton(b, this.thresholdMinus.bounds, "-");
         DrawButton(b, this.thresholdPlus.bounds, "+");
 
+        // Flat, aligned slider bar with crisp border and centered knob
         Rectangle track = this.thresholdTrack.bounds;
-        IClickableMenu.drawTextureBox(b, track.X, track.Y, track.Width, track.Height, Color.White);
+        b.Draw(Game1.staminaRect, new Rectangle(track.X - 2, track.Y - 2, track.Width + 4, track.Height + 4), new Color(92, 58, 33));
+        b.Draw(Game1.staminaRect, track, new Color(224, 198, 158));
+
         double pct = (this.mod.Config.DrinksThreshold - ModConfig.MinDrinks) / (double)(ModConfig.MaxDrinks - ModConfig.MinDrinks);
-        int fillWidth = Math.Max(4, (int)Math.Round(pct * (track.Width - 8)));
-        b.Draw(Game1.staminaRect, new Rectangle(track.X + 4, track.Y + 4, fillWidth, Math.Max(4, track.Height - 8)), new Color(214, 128, 44));
-        int knobX = track.X + (int)Math.Round(pct * Math.Max(0, track.Width - 20));
-        b.Draw(Game1.mouseCursors, new Rectangle(knobX, track.Y - 4, 20, track.Height + 8), new Rectangle(SliderKnobSourceX, SliderKnobSourceY, 10, 6), Color.White);
+        int fillWidth = Math.Max(0, (int)Math.Round(pct * track.Width));
+        if (fillWidth > 0)
+            b.Draw(Game1.staminaRect, new Rectangle(track.X, track.Y, fillWidth, track.Height), new Color(214, 128, 44));
+
+        int knobWidth = 22;
+        int knobHeight = track.Height + 10;
+        int knobX = track.X + (int)Math.Round(pct * Math.Max(0, track.Width - knobWidth));
+        int knobY = track.Y - 5;
+        b.Draw(Game1.staminaRect, new Rectangle(knobX - 2, knobY - 2, knobWidth + 4, knobHeight + 4), new Color(72, 42, 20));
+        b.Draw(Game1.staminaRect, new Rectangle(knobX, knobY, knobWidth, knobHeight), new Color(240, 180, 68));
 
         DrawButton(b, this.alcoholFirstToggle.bounds, "Alcoholic Drinks First in Shops: " + (this.mod.Config.AlcoholFirstInShops ? "ON" : "OFF"));
         b.DrawString(Game1.smallFont, "Heart Attack Mode is disabled by default. Applies once per in-game day.", new Vector2(this.left, this.footerY), Game1.textColor);
