@@ -6,8 +6,8 @@ namespace BentleyPlayz.MoreDrinks;
 public interface IGenericModConfigMenuApi
 {
     void Register(IManifest mod, Action reset, Action save, bool titleScreenOnly = false);
-    void AddBoolOption(IManifest mod, Func<bool> getValue, Action<bool> setValue, Func<string> name, Func<string> tooltip = null!, string fieldId = null!);
-    void AddNumberOption(IManifest mod, Func<int> getValue, Action<int> setValue, Func<string> name, Func<string> tooltip = null!, int? min = null, int? max = null, int? interval = null, Func<string> formatValue = null!, string fieldId = null!);
+    void AddBoolOption(IManifest mod, Func<bool> getValue, Action<bool> setValue, Func<string> name, Func<string>? tooltip = null, string? fieldId = null);
+    void AddNumberOption(IManifest mod, Func<int> getValue, Action<int> setValue, Func<string> name, Func<string>? tooltip = null, int? min = null, int? max = null, int? interval = null, Func<int, string>? formatValue = null, string? fieldId = null);
 }
 
 internal sealed partial class ModEntry
@@ -19,7 +19,7 @@ internal sealed partial class ModEntry
             var gmcm = this.Helper.ModRegistry.GetApi<IGenericModConfigMenuApi>("spacechase0.GenericModConfigMenu");
             if (gmcm is null)
             {
-                this.Monitor.Log("Generic Mod Config Menu not installed; built-in More Drinks Settings menu remains available.", LogLevel.Trace);
+                this.Monitor.Log("Generic Mod Config Menu not installed or API unavailable; built-in More Drinks Settings menu remains available.", LogLevel.Trace);
                 return;
             }
 
