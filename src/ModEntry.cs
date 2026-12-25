@@ -14,9 +14,12 @@ namespace BentleyPlayz.MoreDrinks;
 internal sealed partial class ModEntry : Mod
 {
     private const string ContentPackId = "BentleyPlayz.MoreDrinks.Content";
+    private const string ShoutoutFlagFileName = "BentleyPlayz_MoreDrinks_shoutouts_shown.flag";
     private const long MaxLogBytes = 2 * 1024 * 1024;
     private readonly object logLock = new();
     private string diagnosticPath = "";
+    private string shoutoutFlagPath = "";
+    private string localShoutoutFlagPath = "";
     private string lastSmapiLog = "";
     private bool warnedAboutSmapiLog;
     private int pendingSaloonMapValidationTicks = -1;
@@ -29,6 +32,8 @@ internal sealed partial class ModEntry : Mod
     public override void Entry(IModHelper helper)
     {
         this.diagnosticPath = Path.Combine(helper.DirectoryPath, "diagnostics.log");
+        this.localShoutoutFlagPath = Path.Combine(helper.DirectoryPath, ShoutoutFlagFileName);
+        this.shoutoutFlagPath = this.ResolvePersistentFlagPath(helper);
         this.LoadSettings();
 
         AppDomain.CurrentDomain.UnhandledException += this.OnUnhandledException;
@@ -46,8 +51,52 @@ internal sealed partial class ModEntry : Mod
         this.WriteDiagnostic("INFO", $"Mod version: {this.ModManifest.Version}");
         this.WriteDiagnostic("INFO", $"Runtime: {Environment.Version}; OS: {Environment.OSVersion}");
         this.WriteDiagnostic("INFO", $"Diagnostic file: {this.diagnosticPath}");
+        this.WriteDiagnostic("INFO", $"Shoutout flag path: {this.shoutoutFlagPath}");
         this.WriteDiagnostic("INFO", $"SMAPI log source: {Path.Combine(Constants.LogDir, "SMAPI-latest.txt")}");
         this.Monitor.Log("BentleyPlayz More Drinks loaded. Automatic diagnostics are being written to Code/diagnostics.log, including the live SMAPI log stream.", LogLevel.Info);
+    }
+
+    private string ResolvePersistentFlagPath(IModHelper helper)
+    {
+        try
+        {
+            string? parentDir = Path.GetDirectoryName(Constants.SavesPath);
+            if (!string.IsNullOrEmpty(parentDir) && Directory.Exists(parentDir))
+                return Path.Combine(parentDir, ShoutoutFlagFileName);
+        }
+        catch
+        {
+            // Fall through to mod directory fallback.
+        }
+
+        return Path.Combine(helper.DirectoryPath, ShoutoutFlagFileName);
+    }
+
+    private bool HaveShoutoutsBeenShown()
+    {
+        return File.Exists(this.shoutoutFlagPath) || File.Exists(this.localShoutoutFlagPath);
+    }
+
+    private void MarkShoutoutsShown()
+    {
+        string timestamp = DateTime.UtcNow.ToString("O");
+        try
+        {
+            File.WriteAllText(this.shoutoutFlagPath, timestamp, Encoding.UTF8);
+        }
+        catch (Exception ex)
+        {
+            this.WriteDiagnostic("WARN", $"Could not write persistent shoutout flag at '{this.shoutoutFlagPath}': {ex.Message}");
+        }
+
+        try
+        {
+            File.WriteAllText(this.localShoutoutFlagPath, timestamp, Encoding.UTF8);
+        }
+        catch (Exception ex)
+        {
+            this.WriteDiagnostic("WARN", $"Could not write local shoutout flag at '{this.localShoutoutFlagPath}': {ex.Message}");
+        }
     }
 
     private void OnGameLaunched(object? sender, GameLaunchedEventArgs e)
@@ -72,11 +121,19 @@ internal sealed partial class ModEntry : Mod
         this.ReconcileGideonLocation();
         this.QueueGideonRecipeMail();
         this.WriteDiagnostic("INFO", "Save loaded. Runtime diagnostics are active for this session.");
+
+        if (this.HaveShoutoutsBeenShown())
+        {
+            this.WriteDiagnostic("INFO", "Shoutout flag found; skipping one-time startup shoutout dialogues.");
+            return;
+        }
+
         this.RunSafely("HunnyBwat shoutout GUI", () =>
         {
             Game1.drawObjectDialogue("SHOUTOUT TO HUNNYBWAT!\n\nA special shoutout to HunnyBwat, the Twitch streamer, for inspiring this drinks collection. Thanks for supporting the Stardew Valley community!");
             this.pendingBookieShoutout = true;
-            this.WriteDiagnostic("INFO", "Displayed the HunnyBwat startup shoutout GUI; Bookie565 shoutout queued separately.");
+            this.MarkShoutoutsShown();
+            this.WriteDiagnostic("INFO", "Displayed the one-time HunnyBwat startup shoutout GUI; Bookie565 shoutout queued separately.");
         });
     }
 
@@ -85,11 +142,6 @@ internal sealed partial class ModEntry : Mod
         if (!e.IsLocalPlayer)
             return;
 
-        // Mark the exit warp as complete here, but defer building removal until
-        // UpdateTicked so the farm building collection isn't mutated inside a warp event.
-
-        // Content Patcher refreshes location-dependent conditions during a warp.
-        // Re-invalidate after that context update so the new CafeMode value is used.
         if (this.cafeMapRefreshPending)
             this.ScheduleCafeMapRefresh();
 
@@ -149,8 +201,6 @@ internal sealed partial class ModEntry : Mod
         {
             var cafe = Game1.getFarm().buildings.FirstOrDefault(
                 building => building.buildingType.Value == CafeBuildingId);
-            // Keep Gideon at the Saloon while the one-day Cafe construction is underway.
-            // Move him only after the building is complete and its interior is ready.
             if (cafe is not null && cafe.daysOfConstructionLeft.Value <= 0)
                 target = cafe.GetIndoors();
             if (target is not null && target != Game1.getLocationFromName("Saloon"))
@@ -160,8 +210,6 @@ internal sealed partial class ModEntry : Mod
             }
         }
 
-        // Safe fallback: never remove Gideon from the world if the Cafe is absent,
-        // being replaced, or its interior hasn't been created by the game yet.
         target ??= Game1.getLocationFromName("Saloon");
         if (target is null)
             return;
@@ -203,24 +251,19 @@ internal sealed partial class ModEntry : Mod
             this.RunSafely("Saloon map compatibility validation", this.ValidateSaloonMap);
         }
 
-        // Show Bookie565 as a separate dialogue after the HunnyBwat shoutout is dismissed.
         if (this.pendingBookieShoutout && Game1.activeClickableMenu is null)
         {
             this.pendingBookieShoutout = false;
             this.RunSafely("Bookie565 shoutout GUI", () =>
             {
                 Game1.drawObjectDialogue("SHOUTOUT TO BOOKIE565!\n\nA special shoutout to Bookie565 on Nexus Mods for trying More Drinks and reporting a mod conflict. Their feedback helped us identify a compatibility issue, and this updated version was developed with that issue in mind. Thanks for helping improve the mod!");
-                this.WriteDiagnostic("INFO", "Displayed the separate Bookie565 startup shoutout GUI.");
+                this.WriteDiagnostic("INFO", "Displayed the separate one-time Bookie565 startup shoutout GUI.");
             });
         }
-        // Gideon has no schedule file: he should remain at his configured service tile 24/7.
-        // Re-resolve the live Cafe interior periodically because rebuilding the building creates
-        // a new runtime location name. If the Cafe is missing or its interior isn't ready yet,
-        // keep Gideon safely in the vanilla Saloon instead of leaving him in a stale interior.
+
         if (e.Ticks % 60 == 0)
             this.RunSafely("Gideon location reconciliation", this.ReconcileGideonLocation);
 
-        // The Options page is created dynamically by the game, so inject our entry while it is open.
         this.InjectCafeOptionsButton();
 
         if (e.Ticks % 120 != 0)
@@ -271,7 +314,6 @@ internal sealed partial class ModEntry : Mod
         if (!string.IsNullOrEmpty(location))
             Game1.warpFarmer(location, tileX, tileY, false);
 
-        // Restore the farm-placement presentation state normally reset by Robin's callback.
         Game1.displayHUD = true;
         Game1.player.viewingLocation.Value = null;
         Game1.viewportFreeze = false;
