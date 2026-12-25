@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
+using StardewModdingAPI;
 using StardewValley;
-using StardewValley.Locations;
 using StardewValley.Objects;
 
 namespace BentleyPlayz.MoreDrinks;
@@ -106,7 +106,7 @@ internal sealed partial class ModEntry
 
         Game1.drawObjectDialogue("Chest pain! You overdid it on the drinks and collapsed—Harvey rushes you to the clinic.");
 
-        // Reuse Stardew Valley's native pass-out/hospital recovery behavior without custom hospital systems.
+        // Reuse Stardew Valley's native hospital warp & recovery without custom hospital systems.
         Game1.player.health = Math.Max(1, Game1.player.maxHealth / 4);
         Game1.player.Stamina = Math.Max(1f, Game1.player.MaxStamina * 0.25f);
         Game1.player.buffs.Remove("food");
@@ -114,11 +114,12 @@ internal sealed partial class ModEntry
         GameLocation? hospital = Game1.getLocationFromName("Hospital");
         if (hospital is not null)
         {
-            Game1.warpFarmer(Hospital.name, 12, 14, false);
+            Game1.warpFarmer("Hospital", 12, 14, false);
         }
         else
         {
-            Game1.player.passOutFromTiredness();
+            Game1.player.health = 1;
+            Game1.player.forceCanMove();
         }
     }
 }
