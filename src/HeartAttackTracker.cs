@@ -2,12 +2,21 @@ using System;
 using System.Collections.Generic;
 using StardewModdingAPI;
 using StardewValley;
+using StardewValley.Menus;
 using StardewValley.Objects;
 
 namespace BentleyPlayz.MoreDrinks;
 
 internal sealed partial class ModEntry
 {
+    private enum HeartAttackSceneStage
+    {
+        None,
+        FadingOut,
+        WarpingToHospital,
+        ShowingDialogue
+    }
+
     private static readonly HashSet<string> KnownAlcoholicQualifiedIds = new(StringComparer.OrdinalIgnoreCase)
     {
         "(O)346", // Beer
@@ -20,6 +29,9 @@ internal sealed partial class ModEntry
     private bool heartAttackTriggeredToday;
     private string lastTrackedItemId = "";
     private int lastTrackedStack;
+
+    private HeartAttackSceneStage heartAttackStage = HeartAttackSceneStage.None;
+    private int heartAttackStageTicks;
 
     internal static bool IsAlcoholicDrink(Item? item)
     {
@@ -49,6 +61,8 @@ internal sealed partial class ModEntry
     {
         this.dailyAlcoholConsumed = 0;
         this.heartAttackTriggeredToday = false;
+        this.heartAttackStage = HeartAttackSceneStage.None;
+        this.heartAttackStageTicks = 0;
         this.lastTrackedItemId = Game1.player?.CurrentItem?.QualifiedItemId ?? "";
         this.lastTrackedStack = Game1.player?.CurrentItem?.Stack ?? 0;
     }
@@ -102,24 +116,79 @@ internal sealed partial class ModEntry
         if (Game1.player is null)
             return;
 
-        this.WriteDiagnostic("WARN", $"Heart Attack Mode triggered at {this.dailyAlcoholConsumed} drinks (threshold {this.Config.DrinksThreshold}). Reusing native pass-out/hospital flow.");
+        this.WriteDiagnostic("WARN", $"Heart Attack Mode triggered at {this.dailyAlcoholConsumed} drinks (threshold {this.Config.DrinksThreshold}). Starting staged Hospital cutscene.");
 
-        Game1.drawObjectDialogue("Chest pain! You overdid it on the drinks and collapsed—Harvey rushes you to the clinic.");
-
-        // Reuse Stardew Valley's native hospital warp & recovery without custom hospital systems.
+        // Stabilize recovery stats and clear active food buffs before fading out.
         Game1.player.health = Math.Max(1, Game1.player.maxHealth / 4);
         Game1.player.Stamina = Math.Max(1f, Game1.player.MaxStamina * 0.25f);
         Game1.player.buffs.Remove("food");
+        Game1.player.Halt();
 
-        GameLocation? hospital = Game1.getLocationFromName("Hospital");
-        if (hospital is not null)
+        Game1.globalFadeToBlack(null, 0.04f);
+        this.heartAttackStage = HeartAttackSceneStage.FadingOut;
+        this.heartAttackStageTicks = 45;
+    }
+
+    private void AdvanceHeartAttackCutscene()
+    {
+        if (this.heartAttackStage == HeartAttackSceneStage.None)
+            return;
+
+        if (!Context.IsWorldReady || Game1.player is null)
         {
-            Game1.warpFarmer("Hospital", 12, 14, false);
+            this.heartAttackStage = HeartAttackSceneStage.None;
+            this.heartAttackStageTicks = 0;
+            return;
         }
-        else
+
+        if (this.heartAttackStageTicks > 0)
         {
-            Game1.player.health = 1;
-            Game1.player.forceCanMove();
+            this.heartAttackStageTicks--;
+            return;
+        }
+
+        switch (this.heartAttackStage)
+        {
+            case HeartAttackSceneStage.FadingOut:
+                GameLocation? hospital = Game1.getLocationFromName("Hospital");
+                if (hospital is not null)
+                {
+                    Game1.warpFarmer("Hospital", 12, 14, false);
+                }
+                else
+                {
+                    Game1.player.health = 1;
+                    Game1.player.forceCanMove();
+                }
+
+                this.heartAttackStage = HeartAttackSceneStage.WarpingToHospital;
+                this.heartAttackStageTicks = 25;
+                break;
+
+            case HeartAttackSceneStage.WarpingToHospital:
+                Game1.globalFadeToClear(null, 0.04f);
+                NPC? harvey = Game1.getCharacterFromName("Harvey");
+                string line = $"Chest pain! You collapsed after {this.dailyAlcoholConsumed} drinks today. Take it easy and let your heart recover.";
+                if (harvey is not null)
+                {
+                    Game1.activeClickableMenu = new DialogueBox(new Dialogue(harvey, "MoreDrinks.HeartAttack", line));
+                }
+                else
+                {
+                    Game1.drawObjectDialogue(line);
+                }
+
+                this.heartAttackStage = HeartAttackSceneStage.ShowingDialogue;
+                this.heartAttackStageTicks = 0;
+                break;
+
+            case HeartAttackSceneStage.ShowingDialogue:
+                if (Game1.activeClickableMenu is null)
+                {
+                    Game1.player.forceCanMove();
+                    this.heartAttackStage = HeartAttackSceneStage.None;
+                }
+                break;
         }
     }
 }

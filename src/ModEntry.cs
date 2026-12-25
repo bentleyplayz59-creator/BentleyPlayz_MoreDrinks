@@ -193,6 +193,7 @@ internal sealed partial class ModEntry : Mod
 
     private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
     {
+        this.AdvanceHeartAttackCutscene();
         this.TrackAlcoholConsumptionTick();
         this.ApplyAlcoholFirstShopOrdering();
 
