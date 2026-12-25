@@ -66,6 +66,45 @@ def sprite(colour, vodka, n):
                 px[x,y]=tuple(round(c*255) for c in rgb)+(a,)
     return im
 
+# Old text -> new text. Jas, Leo and Vincent are children, so their lines stay as they are.
+TEXT_UPDATES = {
+ "all sorts of new coffees and teas": "all sorts of new coffees, teas, beers and vodkas",
+ "Gus says some of the new coffees are great before a workout. I might try one.": "Gus says the new coffees are great before a workout. I will save the beer for after.",
+ "I hope Gus keeps a few herbal blends in stock.": "I hope Gus keeps the herbal blends in stock next to all that beer.",
+ "The coffee aroma almost made me forget about work.": "A cold beer there after work sounds pretty good.",
+ "The variety of tea ingredients is impressive.": "The brewing and distilling process is impressive.",
+ "A well-made tea can make an ordinary afternoon feel rather poetic.": "A tea by afternoon, an ale by evening. How poetic.",
+ "I want to try the floral teas!": "I want to try the floral teas, and the Cranberry Vodka looks so pretty!",
+ "Gus has a new coffee and tea menu.": "Gus has a new menu with coffee, tea, beer and vodka.",
+ "As long as he still makes a proper cup of coffee.": "Beer or not, he had better still make a proper cup of coffee.",
+ "I've expanded the menu with fifty coffees and fifty teas!": "I've expanded the menu with fifty coffees, fifty teas, ten beers and ten vodkas!",
+ "I tried one of the iced coffees and it was pretty good.": "I tried an iced coffee, and the Melon Vodka looks cute too.",
+ "a little caffeine goes a long way.": "a little caffeine goes a long way, and so does a little vodka.",
+ "Gus's new coffee and tea menu gives everyone": "Gus's new coffee, tea and beer menu gives everyone",
+ "a whole collection of coffees and teas": "a whole collection of coffees, teas, beers and vodkas",
+ "I might stop in for a cup after closing up.": "I might stop in for a beer after closing up.",
+ "Maybe one of these will get me through a long shift.": "Beer and vodka too, huh? Maybe I should stick to the coffee.",
+ "Gus has new coffees? Now that's the kind of news I like to hear.": "Gus has new beers and vodkas? Now that's the kind of news I like to hear.",
+ "Maybe I'll try one of the darker roasts.": "Maybe I'll try a dark roast, or that stout.",
+ "Gus has fifty new coffees and fifty new teas?": "Gus has new coffees, teas, beers and vodkas?",
+ "The tea selection sounds wonderful.": "The teas and vodkas sound wonderful.",
+ "A good cup of tea is welcome after a day on the water. Gus has added some new ones.": "A good ale is welcome after a day on the water. Gus has added some new ones.",
+ "a brand-new coffee and tea menu!": "a brand-new menu of coffee, tea, beer and vodka!",
+ "There are 50 coffees and 50 teas, and every one has its own special boost.": "There are 50 coffees, 50 teas, 10 beers and 10 vodkas, each with its own boost.",
+ "be looking after the coffees and teas,": "be looking after all the drinks,",
+ "Fifty coffees and fifty teas. I've tried every recipe at least twice.": "Coffee, tea, beer and vodka. I keep every bottle and pot in order.",
+}
+
+def update_text(value):
+    if isinstance(value,dict):
+        return {k:update_text(v) for k,v in value.items()}
+    if isinstance(value,list):
+        return [update_text(v) for v in value]
+    if isinstance(value,str):
+        for old,new in TEXT_UPDATES.items():
+            value=value.replace(old,new)
+    return value
+
 def main(pack):
     pack=Path(pack)
     content=json.loads((pack/"content.json").read_text(encoding="utf-8"))
@@ -115,6 +154,12 @@ def main(pack):
             "Actions":[f"AddMail Current {mail_id} tomorrow"]}
     content["Changes"].append({"LogName":"Send Gideon's vodka and beer recipe letters",
         "Action":"EditData","Target":"Data/TriggerActions","Entries":triggers})
+    content["Changes"]=update_text(content["Changes"])
+    # Android SMAPI 4.3.2 can't run Content Patcher 2.9, so require 2.8.
+    content["Format"]="2.8.0"
+    manifest=json.loads((pack/"manifest.json").read_text(encoding="utf-8"))
+    manifest["ContentPackFor"]["MinimumVersion"]="2.8.0"
+    (pack/"manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
     sheet.save(pack/"assets"/"Brews.png",optimize=True)
     content["Changes"].insert(0,{"LogName":"Load vodka and beer sprites","Action":"Load",
         "Target":"Mods/{{ModId}}/Brews","FromFile":"assets/Brews.png"})
